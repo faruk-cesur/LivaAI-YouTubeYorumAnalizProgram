@@ -3,7 +3,7 @@
 </h1>
 
 <h2 align="center">
-  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v10.7)</strong>
+  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v10.8)</strong>
 </h2>
 
 <h2 align="center">
@@ -57,6 +57,18 @@ Bu aracı kullanmak için bilgisayarınıza ekstra bir yazılım (Node.js, Pytho
 
 <br>
 <hr>
+
+## 🧭 Liva AI - Güncelleme Notları (v10.8)
+
+- **Mükerrer "En Başından" Hatası Düzeltildi:** "Sonuç Yok" (0 yorum) logları "kaldığı yer" hesabında hiç sayılmıyordu. Bu yüzden video her seferinde baştan analiz ediliyordu. Loglara yeni `kapsam_tamamlandi` alanı eklendi. Tarih aralığı tamamen analiz edildiyse, sonuç 0 olsa bile sonraki analiz kaldığı yerden devam eder.
+- **Yarım Analiz Koruması:** İptal edilen, atlanan paketi kalan veya Drive/E-Tablo'ya aktarılamayan analizler "yarım" loglanır. Sonraki analiz bu aralığı tekrar kapsar, yorum kaybı olmaz.
+- **Sessiz Hata Yok:** Videonun geçmiş logları okunamazsa analiz artık sessizce "En Başından" başlamaz. İşlem durdurulur ve uyarı verilir. Log yazılamazsa da ekranda uyarı çıkar.
+- **Toplu Analiz Bulut Hatası:** Drive aktarımı başarısız olan videolar eskiden "Sonuç Yok / 0 yorum" diye loglanıyordu. Artık onaylanan yorum sayısıyla ve "yarım" olarak loglanır.
+- **Kurtarma Düzeltmesi:** Ön elemede tüm paketler hata verirse kurtarma sorusu atlanıyordu. Atlanan yorumlar artık ilerleme kaydına da yazılır.
+- **Dakika Boşluğu Kapatıldı:** Akıllı Otomatik modda bitiş, bir önceki tam dakikanın sonu olarak alınır. İki analiz arasında kayıp ya da tekrar eden yorum kalmaz.
+- **Saat Dilimi:** Tarih metinleri her bilgisayarda İstanbul saatiyle yazılır.
+- **Toplu Manuel Mod:** Log kaydındaki tarih aralığı artık "Belirtilmedi" yerine seçilen aralığı gösterir.
+- **🔁 Mükerrer Log Temizleyici:** Yönetici panelinde "Mükerrer Logları Bul" butonu eklendi. Aynı ekipte birden fazla "En Başından" logu olan videoların tüm yapay zeka logları bulunur ve tek tuşla silinir (Drive ve E-Tablo verileri dahil).
 
 ## 🔄 Liva AI - Güncelleme Notları (v10.7)
 

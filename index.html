@@ -1698,6 +1698,8 @@
                                     <button onclick="adminLogFiltreleriniUygula()" style="width:auto; padding:10px 24px; background:#2980b9; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(41, 128, 185, 0.2); cursor:pointer;">🔍 Filtrele</button>
                                     <button onclick="adminLogFiltreleriniTemizle()" style="width:auto; padding:10px 24px; background:#64748b; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(100, 116, 139, 0.2); cursor:pointer;">Temizle</button>
                                     <button onclick="adminLoglariYukle()" style="width:auto; padding:10px 24px; background:#27ae60; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(39, 174, 96, 0.2); cursor:pointer;">🔄 Yenile</button>
+                                    <!-- v10.8: Aynı videoda birden fazla "En Başından" logu olan grupları bulur ve tabloda gösterir -->
+                                    <button onclick="adminMukerrerLoglariBul()" title="Aynı video için birden fazla 'En Başından' ile başlayan yapay zeka logu olan videoları bulur" style="width:auto; padding:10px 18px; background:#d97706; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(217, 119, 6, 0.2); cursor:pointer;">🔁 Mükerrer Logları Bul</button>
                                     <span id="adminFiltreAktifSayac" style="font-size: 13px; font-weight: 700; color: #8e44ad; background: #f3e8fb; padding: 6px 12px; border-radius: 12px; border: 1px solid #e9d5ff; display: none; align-items:center;"></span>
                                 </div>
                                 <div style="display:flex; gap:10px; align-items:center; background:#fef2f2; padding:6px 12px; border-radius:8px; border: 1px solid #fca5a5;">
@@ -1705,6 +1707,8 @@
                                         <input type="checkbox" id="adminTopluSilmeToggle" onchange="adminTopluLogModuDegisti()" style="width:16px; height:16px; cursor:pointer; margin:0;"> Toplu Kayıt Silme
                                     </label>
                                     <button id="btnAdminTopluSil" onclick="adminTopluLogSil()" style="display:none; width:auto; padding:6px 16px; background:#ef4444; color:white; border:none; margin:0; border-radius: 6px; font-weight: 700; font-size:12px; cursor:pointer;">Seçilenleri Sil</button>
+                                    <!-- v10.8: "Mükerrer Logları Bul" sonrası görünür. Bulunan tüm logları (her sayfadakini) siler. -->
+                                    <button id="btnMukerrerSil" onclick="adminMukerrerLoglariSil()" style="display:none; width:auto; padding:6px 16px; background:#991b1b; color:white; border:none; margin:0; border-radius: 6px; font-weight: 700; font-size:12px; cursor:pointer;">🗑️ Mükerrerleri Sil</button>
                                 </div>
                             </div>
                         </div>
@@ -4449,6 +4453,11 @@
                     youtube_kanal_id: String(ekstraDetaylar.kanalId || "-").trim().replace(/^@+/, '@'),
                     cekilen_yorum_adedi_ham: Number.isFinite(Number(ekstraDetaylar.hamCekilenYorumAdedi)) ? Number(ekstraDetaylar.hamCekilenYorumAdedi) : 0,
                     tarih_ayari: String(ekstraDetaylar.tarihAyari || "Belirtilmedi"),
+                    // v10.8: Bu tarih aralığındaki yorumların HEPSİ yapay zekadan geçti mi?
+                    // true  = evet (sonuç 0 olsa bile). Sonraki analiz bu aralığın bitişinden devam eder.
+                    // false = hayır (iptal, atlanan paket, bulut hatası). Sonraki analiz bu aralığı tekrar kapsar.
+                    // null  = yapay zeka logu değil / bilinmiyor.
+                    kapsam_tamamlandi: typeof ekstraDetaylar.kapsamTamam === 'boolean' ? ekstraDetaylar.kapsamTamam : null,
                     // v10.5 TANI ALANLARI (hatanın sebebini sonradan görmek için):
                     // model_kaynagi: "liste" = model açılır listeden geldi (normal)
                     //                "yedek-metin" = liste boştu, kodun içindeki yedek isim kullanıldı (HATA)
@@ -4472,6 +4481,15 @@
                 return docRef.id;
             } catch (error) {
                 console.error("[Firestore Loglama Hatası]:", error);
+                // v10.8: Sessiz kalma. Log yazılamazsa sonraki analiz bu aralığı bilmez ve "En Başından"
+                // başlayabilir. Kullanıcı görsün diye uyarı (toplu işlemde 1 dakikada en fazla 1 uyarı).
+                window.__logYazmaHatalari = window.__logYazmaHatalari || [];
+                window.__logYazmaHatalari.push({ videoId, detay, hata: error.message });
+                const simdi = Date.now();
+                if (!window.__sonLogHataUyarisi || simdi - window.__sonLogHataUyarisi > 60000) {
+                    window.__sonLogHataUyarisi = simdi;
+                    alert(`⚠️ Log kaydı yazılamadı (${videoId}).\n\nBu analiz yönetici panelinde görünmeyecek ve video sonraki analizde tekrar taranabilir.\nLütfen yöneticiye bildirin.\n\nHata: ${error.message}`);
+                }
                 return null;
             }
         }
@@ -4588,6 +4606,7 @@
         };
 
         // Tüm ekibin log kayıtlarını (kendi hesabınla sınırlı olmadan) çekip tabloya döken fonksiyon
+        let mukerrerHedefLogIdleri = []; // v10.8: "Mükerrer Logları Bul" ile bulunan, "Sil" ile silinecek log kimlikleri
         let sonYuklenenLoglar = []; // YENİ: Son çekilen ham log verisini burada tutuyoruz, filtreleme tekrar sorgu atmadan bu diziden yapılıyor
 
         // YENİ: Log tablosu sayfalama motoru için gerekli durum değişkenleri (DB Görüntüleyici ile aynı mimari)
@@ -5115,6 +5134,11 @@
 
         // YENİ: Tarih, Kullanıcı, Kanal ID ve Video ID filtresini uygulayan fonksiyon
         window.adminLogFiltreleriniUygula = () => {
+            // v10.8: Normal filtreye dönülünce "mükerrer" seçimi iptal olur (yanlış listeyi silmeyi önler)
+            mukerrerHedefLogIdleri = [];
+            const mukerrerSilBtn = document.getElementById('btnMukerrerSil');
+            if (mukerrerSilBtn) mukerrerSilBtn.style.display = 'none';
+
             const baslangic = document.getElementById('adminFiltreBaslangic').value;
             const bitis = document.getElementById('adminFiltreBitis').value;
             const kullanici = document.getElementById('adminFiltreKullanici').value;
@@ -6814,6 +6838,151 @@
             }
         };
 
+        // =========================================================================
+        // v10.8: MÜKERRER "EN BAŞINDAN" LOG TEMİZLEYİCİ
+        // Görev: Aynı videoda (aynı ekip içinde) birden fazla "En Başından" logu varsa,
+        // o videonun TÜM Akıllı Otomatik yapay zeka loglarını bulur (düzgün olanlar dahil).
+        // Silme, mevcut adminHizliLogSil ile yapılır. Yani her log için:
+        //   - Firestore log kaydı silinir,
+        //   - Drive versiyon klasörü silinir (klasör linki varsa),
+        //   - E-Tablo satırları silinir (Sözler Köşkü + "AI Analizi Yapıldı" ise),
+        //   - Video rozeti yeniden hesaplanır (hiç log kalmazsa rozet silinir).
+        // Sonuç: Video "hiç analiz edilmemiş" gibi olur; bir sonraki analiz temiz "En Başından" başlar.
+        // Gruplama neden ekip bazlı? Çünkü "kaldığı yer" hesabı da ekip bazlı yapılır
+        // (bkz. sonOtomatikAnaliziBul). Farklı ekiplerin ilk analizi "En Başından" olması normaldir.
+        // =========================================================================
+        // (mukerrerHedefLogIdleri değişkeni yukarıda, sonYuklenenLoglar'ın yanında tanımlı)
+
+        // Bir logun grup anahtarı: video + (ekip, yoksa kişi)
+        function mukerrerGrupAnahtari(l) {
+            const ekip = String(l.ekip || "").trim();
+            const sahip = ekip ? `ekip:${ekip}` : `kisi:${String(l.kullanici || "").trim().toLowerCase()}`;
+            return `${String(l.video_id || "").trim()}||${sahip}`;
+        }
+
+        // Sadece "kaldığı yer" zincirine giren loglar: yapay zeka + Akıllı Otomatik
+        // (Yapay zekasız indirmeler tasarım gereği hep "En Başından" yazar; onlar hata değildir, dokunulmaz.)
+        function mukerrerZincirLoguMu(l) {
+            const vid = String(l.video_id || "").trim();
+            return l.yapay_zeka_kullanildi === true && l.tarih_ayari === 'otomatik' && vid !== "" && vid !== "-";
+        }
+
+        window.adminMukerrerLoglariBul = async () => {
+            if (currentUserRole !== 'yonetici') return alert("Bu işlem sadece yöneticiler içindir.");
+            if (!logSenkronAktifMi()) return alert("Önce logları senkronize edin ('Logları Senkronize Et' butonu). Arama, tarayıcıdaki log kopyası üzerinden yapılır.");
+            if (logSenkronCalisiyorMu) return alert("Loglar şu an indiriliyor. Bitmesini bekleyip tekrar deneyin.");
+
+            // En güncel logları al (sadece yeni logları çeker, ucuzdur)
+            await window.adminLoglariYukle();
+            if (logSenkronCalisiyorMu) return alert("Loglar hâlâ indiriliyor. Bitmesini bekleyip tekrar deneyin.");
+
+            // 1) Logları video + ekip bazında grupla
+            const gruplar = new Map();
+            (sonYuklenenLoglar || []).forEach(l => {
+                if (!mukerrerZincirLoguMu(l)) return;
+                const anahtar = mukerrerGrupAnahtari(l);
+                if (!gruplar.has(anahtar)) gruplar.set(anahtar, []);
+                gruplar.get(anahtar).push(l);
+            });
+
+            // 2) İçinde 2 veya daha fazla "En Başından" logu olan gruplar mükerrerdir
+            const enBasindanMi = (l) => String(l.yorumlarin_tarih_araligi || "").trim().startsWith("En Başından");
+            const hedefGruplar = [...gruplar.values()].filter(g => g.filter(enBasindanMi).length >= 2);
+
+            const silBtn = document.getElementById('btnMukerrerSil');
+            if (hedefGruplar.length === 0) {
+                mukerrerHedefLogIdleri = [];
+                if (silBtn) silBtn.style.display = 'none';
+                return alert("Mükerrer 'En Başından' logu olan video bulunamadı. 👍");
+            }
+
+            // 3) Tabloda göster: video bazında, eskiden yeniye sıralı (incelemesi kolay olsun)
+            const hedefLoglar = hedefGruplar
+                .map(g => [...g].sort((a, b) => String(a.zaman_damgasi || "").localeCompare(String(b.zaman_damgasi || ""))))
+                .flat();
+            mukerrerHedefLogIdleri = hedefLoglar.map(l => l.firebase_doc_id).filter(Boolean);
+            adminLogTablosunuCiz(hedefLoglar);
+
+            const bulutVerisiOlanlar = hedefLoglar.filter(l =>
+                String(l.klasor_linki || "").startsWith('http') ||
+                (String(l.ekip || "").trim() === 'Sözler Köşkü' && l.detay === 'AI Analizi Yapıldı')
+            ).length;
+
+            const durum = document.getElementById('adminLogDurum');
+            if (durum) durum.innerText = `🔁 Mükerrer tarama: ${hedefGruplar.length} video, ${hedefLoglar.length} log bulundu (${bulutVerisiOlanlar} tanesinin Drive/E-Tablo verisi var). Tabloyu kontrol edin, sonra sağdaki "🗑️ Mükerrerleri Sil" butonuna basın.`;
+            if (silBtn) {
+                silBtn.style.display = 'inline-block';
+                silBtn.innerText = `🗑️ Mükerrerleri Sil (${hedefLoglar.length})`;
+            }
+        };
+
+        window.adminMukerrerLoglariSil = async () => {
+            if (currentUserRole !== 'yonetici') return alert("Bu işlem sadece yöneticiler içindir.");
+            if (!mukerrerHedefLogIdleri.length) return alert("Önce '🔁 Mükerrer Logları Bul' butonuna basın.");
+
+            // Bul ile Sil arasında log silinmiş olabilir: sadece hâlâ var olanları al
+            const hedefler = mukerrerHedefLogIdleri
+                .map(id => (sonYuklenenLoglar || []).find(x => x.firebase_doc_id === id))
+                .filter(Boolean);
+            if (!hedefler.length) return alert("Silinecek kayıt kalmadı. Tekrar 'Bul' deyin.");
+
+            const videoSayisi = new Set(hedefler.map(mukerrerGrupAnahtari)).size;
+            const onayMetni =
+                `${videoSayisi} videoya ait ${hedefler.length} log KALICI olarak silinecek.\n\n` +
+                `• Bu videoların Drive klasörleri ve E-Tablo satırları da silinecek.\n` +
+                `• Videolar "hiç analiz edilmemiş" duruma döner; tekrar analiz etmeniz gerekir.\n` +
+                `• Bu işlem GERİ ALINAMAZ. Önce "Tam Sistem Yedeği" almanız önerilir.\n\n` +
+                `Devam edilsin mi?`;
+            if (!confirm(onayMetni)) return;
+            if (!(await window.adminKritikSifreDogrula())) return;
+            const yazi = (prompt("Son onay: Silmek için SİL yazın.") || "").trim().toLocaleUpperCase('tr-TR');
+            if (yazi !== "SİL" && yazi !== "SIL") return alert("İşlem iptal edildi.");
+
+            setAdminPanelLock(true);
+            const durum = document.getElementById('adminLogDurum');
+            let basarili = 0;
+            const hatalar = [];
+
+            try {
+                // Sırayla sil (Apps Script aynı anda gelen isteklerde kilitlenebilir)
+                for (let i = 0; i < hedefler.length; i++) {
+                    const k = hedefler[i];
+                    if (durum) durum.innerText = `🗑️ Mükerrer loglar siliniyor... (${i + 1}/${hedefler.length}) — Sayfayı kapatmayın.`;
+                    try {
+                        await window.adminHizliLogSil(
+                            k.firebase_doc_id,
+                            k.video_id,
+                            k.yorumlarin_tarih_araligi || "Belirtilmedi",
+                            Boolean(k.yapay_zeka_kullanildi),
+                            k.ekip || "",
+                            k.islem_yapan_isim || "",
+                            k.tarih_ayari || "",
+                            k.detay || "",
+                            k.klasor_linki || "",
+                            true // Sessiz mod: her kayıt için ayrı uyarı çıkmasın
+                        );
+                        basarili++;
+                    } catch (hata) {
+                        console.warn(`[Mükerrer Sil] ${k.video_id} / ${k.firebase_doc_id} silinemedi:`, hata);
+                        hatalar.push(`${k.video_baslik || k.video_id}: ${hata.message}`);
+                    }
+                }
+            } finally {
+                setAdminPanelLock(false);
+                mukerrerHedefLogIdleri = [];
+                const silBtn = document.getElementById('btnMukerrerSil');
+                if (silBtn) silBtn.style.display = 'none';
+                await window.adminLoglariYukle();
+                if (typeof adminLogFiltreleriniUygula === "function") adminLogFiltreleriniUygula();
+            }
+
+            let sonucMetni = `${basarili} / ${hedefler.length} log silindi.`;
+            if (hatalar.length) sonucMetni += `\n\nSilinemeyenler (${hatalar.length}):\n` + hatalar.slice(0, 10).join("\n") + (hatalar.length > 10 ? "\n..." : "");
+            if (window.__rozetSilmeHatalari && window.__rozetSilmeHatalari.length) sonucMetni += `\n\n⚠️ Bazı rozetler güncellenemedi. Ayrıntı: konsol (F12).`;
+            sonucMetni += `\n\nNot: Diğer tarayıcılarda "Baştan Yükle" yapılması önerilir.`;
+            alert(sonucMetni);
+        };
+
         // İndirme işlemini veya yapay zeka analizini durduran fonksiyon
         window.iptalEt = async () => {
             if (!confirm("İşlemleri iptal etmek istediğinize emin misiniz? Bu işlem geri alınamaz.")) return;
@@ -7492,7 +7661,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
         // 3 denemede pes edip atla" mantığını tek yerde toplar. Hem asıl kuyruklarda
         // hem de aşağıdaki "Kurtarma Analizi" turunda BİREBİR AYNI davranışla kullanılır.
         // =========================================================================
-        async function kuyrukCalistir(liste, batchSize, istekFonksiyonu, sonucIsleyici, progressText, asamaAdi) {
+        // v10.8: "basarisizIsleyici" eklendi. Kurtarmada da başarısız olan paketler artık sayılıyor.
+        // Böylece analizin "tam" mı "yarım" mı bittiği log kaydına doğru yazılabiliyor.
+        async function kuyrukCalistir(liste, batchSize, istekFonksiyonu, sonucIsleyici, progressText, asamaAdi, basarisizIsleyici = null) {
             const toplamBatch = Math.ceil(liste.length / batchSize);
             for (let i = 0; i < liste.length; i += batchSize) {
                 if (isCancelled) return null;
@@ -7514,12 +7685,14 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
 
                         if (error.message === "RPD_LIMIT") {
                             alert("Kurtarma analizi sırasında günlük RPD kotası doldu. Kurtarma işlemi durduruluyor, o ana kadar kurtarılan sonuçlarla devam edilecek.");
+                            if (basarisizIsleyici) basarisizIsleyici(liste.slice(i)); // v10.8: Kalan paketler analiz edilemedi
                             return true; // Kota bitti ama iptal değil; mevcut kısmi sonuçlarla devam
                         }
 
                         deneme++;
                         if (deneme >= 3) {
                             console.error(`[Kurtarma Kuyruk Hatası] Paket ${mevcutBatch} (${asamaAdi}) yine kurtarılamadı, nihai olarak atlanıyor.`);
+                            if (basarisizIsleyici) basarisizIsleyici(batch); // v10.8: Bu paket hiç analiz edilemedi
                             basarili = true; // İkinci kez de başarısız olursa artık pes ediyoruz, akışı kilitlemiyoruz
                         } else {
                             const backoffMs = (deneme * 3000) + Math.floor(Math.random() * 500);
@@ -7605,6 +7778,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     baseCheckpoint.radarIndex = rIdx;
                     baseCheckpoint.cerrahIndex = cIdx;
                     baseCheckpoint.rpdHarcanan = rpdHarcananSayaci;
+                    // v10.8: Atlanan yorumlar da kaydediliyor. Eskiden kaydedilmiyordu;
+                    // sayfa yenilenip devam edilince atlananlar unutuluyor, kurtarma hiç sorulmuyordu.
+                    baseCheckpoint.atlananRadarYorumlari = atlananRadarYorumlari;
+                    baseCheckpoint.atlananCerrahYorumlari = atlananCerrahYorumlari;
 
                     if (baseCheckpoint.isBulk) {
                         bulkIlerlemeKaydet(baseCheckpoint.parentRef);
@@ -7685,7 +7862,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
             }
 
             // Radar hiçbir şey bulamadıysa boş dön (iş bittiği için kayıtlı checkpoint'i temizliyoruz)
-            if (filtrelenmisYorumlar.length === 0) {
+            // v10.8: Ama atlanan paket varsa DÖNME. Eskiden tüm paketler hata verince burada [] dönülüyor,
+            // kurtarma hiç sorulmuyor ve analiz "Sonuç Yok" diye loglanıyordu (aslında hiç analiz yapılmamıştı).
+            if (filtrelenmisYorumlar.length === 0 && atlananRadarYorumlari.length === 0) {
+                if (baseCheckpoint) baseCheckpoint.eksikYorumSayisi = 0; // Hepsi gerçekten incelendi
                 ilerlemeSil(videoId);
                 return [];
             }
@@ -7761,6 +7941,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
             // yorumlar varsa kullanıcıya sorulur. "Hayır" derse mevcut sonuçlarla devam edilir.
             // =========================================================================
             const toplamAtlanan = atlananRadarYorumlari.length + atlananCerrahYorumlari.length;
+            // v10.8: Sonunda hâlâ analiz edilemeyen yorum sayısı. 0 değilse log "kapsam tamamlanmadı" olur
+            // ve bir sonraki analiz bu aralığın üstüne devam etmez (yorum kaybı olmaz).
+            let eksikYorumSayisi = toplamAtlanan;
 
             if (toplamAtlanan > 0 && !isCancelled) {
                 const kurtarmaIstendi = confirm(
@@ -7771,6 +7954,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 );
 
                 if (kurtarmaIstendi) {
+                    eksikYorumSayisi = 0; // Kurtarmada başarısız olanlar aşağıda tek tek eklenecek
+                    const basarisizSay = (paket) => { eksikYorumSayisi += (paket ? paket.length : 0); };
                     // ADIM 1: Radar aşamasında kaybolan yorumları yeniden Radar süzgecinden geçir
                     if (atlananRadarYorumlari.length > 0 && !isCancelled) {
                         const radarKurtarmaBaslangicUzunlugu = filtrelenmisYorumlar.length;
@@ -7784,7 +7969,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                     secilenIdler.forEach(id => { if (batch[id]) filtrelenmisYorumlar.push(batch[id]); });
                                 }
                             },
-                            progressText, "Kurtarma 1/2 (Ön Eleme)"
+                            progressText, "Kurtarma 1/2 (Ön Eleme)", basarisizSay
                         );
                         if (devamEtti === null) return null; // Kullanıcı kurtarma sırasında iptal etti
 
@@ -7804,15 +7989,23 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                     nihaiExcelVerisi.push(...detayliPaket);
                                 }
                             },
-                            progressText, "Kurtarma 2/2 (Derin Analiz)"
+                            progressText, "Kurtarma 2/2 (Derin Analiz)", basarisizSay
                         );
                         if (devamEtti === null) return null; // Kullanıcı kurtarma sırasında iptal etti
                     }
                 } else {
+                    // v10.8: Kullanıcı bilerek "Hayır" dedi. Bu onun kararı; aralık "tamam" sayılır.
+                    // (Yarım sayarsak sonraki analiz aynı aralığı tekrar tarar ve onaylanmış yorumlar
+                    //  E-Tablo'ya ikinci kez yazılabilir.)
+                    eksikYorumSayisi = 0;
                     // Kullanıcı kurtarmayı reddetti: en azından şeffaflık için konsola not düş
                     console.warn(`[Veri Bütünlüğü Uyarısı] ${videoId}: Kullanıcı kurtarma analizini reddetti. ${toplamAtlanan} yorum kalıcı olarak analiz dışı bırakıldı.`);
                 }
             }
+
+            // v10.8: Sonucu checkpoint'e yaz. Log kaydı "kapsam_tamamlandi" alanını buradan okur.
+            if (baseCheckpoint) baseCheckpoint.eksikYorumSayisi = eksikYorumSayisi;
+            if (eksikYorumSayisi > 0) console.warn(`[Veri Bütünlüğü] ${videoId}: ${eksikYorumSayisi} yorum analiz edilemedi. Log "kapsam tamamlanmadı" olarak yazılacak.`);
 
             // (Checkpoint silme işlemi Phase 2'nin en sonuna (bulut aktarımı bitişine) taşındı)
             return nihaiExcelVerisi;
@@ -7975,9 +8168,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
             if (cp && cp.tarihAraligiMetni) {
                 // Resume durumunda önceden kaydedilmiş tarih aralığı klasör ismi aynen kullanılır
             } else if (window.tarihModu === 'otomatik') {
-                const simdi = new Date();
-                endTimestamp = simdi.getTime();
-                const bitisMetni = livaTarihFormatla(simdi); // Akıllı modda bitiş kesinlikle şu andır.
+                // v10.8: Bitiş = bir önceki tam dakikanın sonu (bkz. livaOtomatikBitisHesapla). Boşluk/çakışma olmaz.
+                const otoBitis = livaOtomatikBitisHesapla();
+                endTimestamp = otoBitis.bitisTimestamp;
+                const bitisMetni = otoBitis.bitisMetni;
 
                 if (!isAI) {
                     startTimestamp = 0;
@@ -7985,6 +8179,14 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     setStatus("Akıllı Otomatik Mod (Yapay Zeka Kapalı): Filtre uygulanmadan tüm zamanların yorum verileri indiriliyor.", "green");
                 } else {
                     const gecmisDurum = await gecmisAnalizKontroluYap(videoId);
+
+                    // v10.8: Geçmiş okunamadıysa DUR. Eskiden sessizce "En Başından" başlıyordu (mükerrer analiz).
+                    if (gecmisDurum.hata) {
+                        setStatus(`Videonun geçmiş analizleri okunamadı, işlem başlatılmadı. Hata: ${gecmisDurum.hataMesaji}`, "red");
+                        alert(`Bu videonun geçmiş analizleri okunamadı.\n\nVideo yanlışlıkla "En Başından" analiz edilmesin diye işlem başlatılmadı.\nİnternet bağlantınızı kontrol edip tekrar deneyin.\n\nHata: ${gecmisDurum.hataMesaji}`);
+                        window.arayuzuAktiflestir();
+                        return;
+                    }
 
                     if (gecmisDurum.exists) {
                         // KARAR (Faruk): Boş (0 yorumlu) log kayıtları ARTIK OTOMATİK SİLİNMİYOR.
@@ -7995,8 +8197,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         // "bosLogIdleri" listesi artık sadece aşağıdaki zaman çizelgesi hesaplamasında
                         // kullanılıyor, herhangi bir silme işlemi tetiklemiyor.
 
-                        // En son BAŞARILI (sonuç dönen) Otomatik analizi bul
-                        const basariliLoglar = (gecmisDurum.tamData || []).filter(l => (parseInt(l.indirilen_yorum_sayisi) || 0) > 0);
+                        // v10.8: En son "çapa" olabilecek analizi bul (bkz. logGecerliCapaMi).
+                        // Eskiden sadece yorum sayısı > 0 olanlar sayılıyordu; "Sonuç Yok" logları atlanıyor,
+                        // video her seferinde "En Başından" analiz ediliyordu (mükerrer log hatasının kök sebebi).
+                        const basariliLoglar = (gecmisDurum.tamData || []).filter(logGecerliCapaMi);
 
                         if (basariliLoglar.length > 0) {
                             const lastSuccess = basariliLoglar[0];
@@ -8074,6 +8278,11 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
 
                 if (window.tarihModu !== 'otomatik') {
                     const gecmisDurum = await gecmisAnalizKontroluYap(videoId);
+                    // v10.8: Geçmiş okunamadıysa kullanıcıya sor (manuel modda tarihi kullanıcı seçtiği için durdurmuyoruz)
+                    if (gecmisDurum.hata && !confirm(`Bu videonun geçmiş analizleri okunamadı (${gecmisDurum.hataMesaji}).\n\nYine de devam edilsin mi?`)) {
+                        window.arayuzuAktiflestir();
+                        return;
+                    }
                     if (gecmisDurum.exists) {
                         const karar = await gecmisKarariAl(gecmisDurum.isim, gecmisDurum.tarih, gecmisDurum.url);
                         if (karar === 'CANCEL') {
@@ -8340,6 +8549,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 let aiStorageDownloadUrl = null;
                 let aiStorageFolderUrl = null;
                 let dateOfLastComment = "Tarih Bulunamadı";
+                // v10.8: Log kaydındaki "kapsam_tamamlandi" alanı için iki bilgi:
+                let analizEksikSayisi = 0;  // Yapay zekanın hiç göremediği yorum sayısı
+                let bulutHatasi = false;    // Drive/E-Tablo aktarımı başarısız oldu mu?
 
                 if (isAI && rawCommentsForAI.length > 0 && !isCancelled) {
 
@@ -8385,6 +8597,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         }
                     }
 
+                    // v10.8: Motor bu sayıyı checkpoint'e yazar (devam etme durumunda da checkpoint'ten gelir)
+                    analizEksikSayisi = Number(baseCheckpoint.eksikYorumSayisi) || 0;
+
                     let onaylanmisVeriler = [];
                     // Screenshot aşamasına ışınlanmıyorsak Review (İnceleme) Modalı çalıştırıyoruz
                     if (!cp || cp.stage !== "screenshot_generation") {
@@ -8413,7 +8628,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                 tarihAraligi: tarihAraligiMetni,
                                 kanalId: kanalHandleForLog,
                                 hamCekilenYorumAdedi: hamCekilenSayac,
-                                tarihAyari: window.tarihModu // HATA DÜZELTİLDİ: Reddedilen loglarda da tarih modu aktarılıyor
+                                tarihAyari: window.tarihModu, // HATA DÜZELTİLDİ: Reddedilen loglarda da tarih modu aktarılıyor
+                                // v10.8: Yorumların hepsi incelendi ve reddedildi = aralık tamam (eksik yoksa)
+                                kapsamTamam: analizEksikSayisi === 0
                             });
                             firebaseVerileriniGuncelle();
 
@@ -8545,7 +8762,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                 return; // Lokal indirmeyi es geçip işlemi tamamen durdur
                             }
                             console.error("Google Drive / SS Yükleme Hatası:", driveErr);
-                            alert("Dosyalar Google Drive'a yüklenemedi ancak Excel bilgisayarınıza indirilecek.");
+                            bulutHatasi = true; // v10.8: Veri E-Tablo'ya gitmedi; bu aralık "tamam" sayılmayacak
+                            alert("Dosyalar Google Drive'a yüklenemedi ancak Excel bilgisayarınıza indirilecek.\n\nNot: Bu analiz 'yarım' olarak loglanacak. Bir sonraki analiz bu tarih aralığını tekrar kapsayacak.");
                             aktifCommitVideoId = null;
                             aktifCommitSubFolder = null;
                         }
@@ -8597,7 +8815,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             storageUrl: null, folderUrl: null,
                             masterTarihi: mlog, tarihAraligi: tarihAraligiMetni, kanalId: kanalHandleForLog,
                             hamCekilenYorumAdedi: hamCekilenSayac,
-                            tarihAyari: window.tarihModu
+                            tarihAyari: window.tarihModu,
+                            // v10.8: İptal edilmediyse ve eksik yoksa aralık tamamdır (yeni yorum yoksa da tamamdır)
+                            kapsamTamam: !isCancelled && analizEksikSayisi === 0
                         });
                         firebaseVerileriniGuncelle();
                     }
@@ -8645,12 +8865,14 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     tarihAraligi: tarihAraligiMetni,
                     kanalId: kanalHandleForLog,
                     hamCekilenYorumAdedi: hamCekilenSayac,
-                    tarihAyari: window.tarihModu
+                    tarihAyari: window.tarihModu,
+                    // v10.8: Sadece yapay zeka loglarında anlamlı. İptal, eksik yorum veya bulut hatası varsa "yarım".
+                    kapsamTamam: isAI ? (!isCancelled && analizEksikSayisi === 0 && !bulutHatasi) : null
                 });
 
                 // v10.6: Nihai log yazıldı. Drive/Sheets aşamasında hata olsa bile (satır ~8512 catch)
                 // kayıt silinmeden kalıyordu. İptal edilmediyse artık güvenle silebiliriz.
-                // (Log yazılamazsa buraya gelinmez, kayıt korunur.)
+                // v10.8 NOT: islemLogla hata fırlatmaz, null döner. Log yazılamazsa artık ekranda uyarı çıkar.
                 if (!isCancelled) ilerlemeSil(videoId);
 
                 if (isCancelled) {
@@ -9793,7 +10015,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         if (kayitliTarihMetni) {
                             const m = /-\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})\s*$/.exec(kayitliTarihMetni);
                             if (m) {
-                                const bitisZamani = new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime();
+                                // v10.8: Saat dilimi düzeltmesi. Metin İstanbul saatidir; ortak çözücü kullanılıyor.
+                                const bitisZamani = livaTarihCozumle(`${m[1]}.${m[2]}.${m[3]} ${m[4]}:${m[5]}`) || 0;
                                 if (Date.now() - bitisZamani > 24 * 60 * 60 * 1000) {
                                     console.warn(`[Toplu] ${videoId}: kayıtlı tarih metni bayat, yeniden hesaplanıyor:`, kayitliTarihMetni);
                                     kayitliTarihMetni = "";
@@ -9808,9 +10031,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             // Akıllı Otomatik (Smart Auto) Hesaplama - Bulk Uyumluluğu
                             // -----------------------------------------------------------------
                             if (globalTarihModu === 'otomatik') {
-                                const simdi = new Date();
-                                currentEndTimestamp = simdi.getTime();
-                                const bitisMetni = livaTarihFormatla(simdi);
+                                // v10.8: Bitiş = bir önceki tam dakikanın sonu (boşluk/çakışma olmaz)
+                                const otoBitis = livaOtomatikBitisHesapla();
+                                currentEndTimestamp = otoBitis.bitisTimestamp;
+                                const bitisMetni = otoBitis.bitisMetni;
 
                                 if (!isAI) {
                                     currentStartTimestamp = 0;
@@ -9818,12 +10042,19 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                 } else {
                                     const gecmisDurum = await gecmisAnalizKontroluYap(videoId);
 
+                                    // v10.8: Geçmiş okunamadıysa toplu işlemi DURDUR (sessizce "En Başından" başlama).
+                                    // İlerleme kaydı duruyor; internet düzelince "Devam Et" ile kalınan videodan sürer.
+                                    if (gecmisDurum.hata) {
+                                        throw new Error(`"${videoBaslik}" videosunun geçmiş analizleri okunamadı. Video yanlışlıkla "En Başından" analiz edilmesin diye işlem durduruldu. Bağlantınızı kontrol edip "Devam Et" deyin. (${gecmisDurum.hataMesaji})`);
+                                    }
+
                                     if (gecmisDurum.exists) {
                                         // KARAR (Faruk): Boş log kayıtları artık silinmiyor (bkz. yapayZekaMotorunuCalistir
                                         // içindeki aynı düzeltme). Toplu analizde tek bir izin hatası yüzünden
                                         // kuyruğun geri kalanının işlenmeden çökmesi kalıcı olarak engellendi.
 
-                                        const basariliLoglar = (gecmisDurum.tamData || []).filter(l => (parseInt(l.indirilen_yorum_sayisi) || 0) > 0);
+                                        // v10.8: "Sonuç Yok" logları da (kapsam tamamsa) çapa sayılır. bkz. logGecerliCapaMi
+                                        const basariliLoglar = (gecmisDurum.tamData || []).filter(logGecerliCapaMi);
 
                                         if (basariliLoglar.length > 0) {
                                             const lastSuccess = basariliLoglar[0];
@@ -9841,8 +10072,15 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                                 lastTime = livaTarihCozumle(lastSuccess.tarih_saat);
                                             }
 
-                                            currentStartTimestamp = (lastTime || 0) + 60000;
-                                            tarihAraligiMetni = `${livaTarihFormatla(new Date(currentStartTimestamp))} - ${bitisMetni}`;
+                                            // v10.8: Tekli akıştaki "Epoch (1970) koruması" burada yoktu.
+                                            // lastTime okunamazsa başlangıç 01.01.1970 00:01 yazılıyordu.
+                                            if (lastTime && !isNaN(lastTime) && lastTime > 0) {
+                                                currentStartTimestamp = lastTime + 60000;
+                                                tarihAraligiMetni = `${livaTarihFormatla(new Date(currentStartTimestamp))} - ${bitisMetni}`;
+                                            } else {
+                                                currentStartTimestamp = 0;
+                                                tarihAraligiMetni = `En Başından - ${bitisMetni}`;
+                                            }
                                         } else {
                                             currentStartTimestamp = 0;
                                             tarihAraligiMetni = `En Başından - ${bitisMetni}`;
@@ -9857,6 +10095,11 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                     bulkCheckpoint.tarihAraligiMetniMap = bulkCheckpoint.tarihAraligiMetniMap || {};
                                     bulkCheckpoint.tarihAraligiMetniMap[videoId] = tarihAraligiMetni;
                                 }
+                            } else {
+                                // v10.8: Manuel modda tarih metni hiç üretilmiyordu; log "Belirtilmedi" yazıyordu.
+                                const basMetni = currentStartTimestamp > 0 ? livaTarihFormatla(new Date(currentStartTimestamp)) : "En Başından";
+                                const bitMetni = currentEndTimestamp !== Infinity ? livaTarihFormatla(new Date(currentEndTimestamp)) : livaTarihFormatla(new Date());
+                                tarihAraligiMetni = `${basMetni} - ${bitMetni}`;
                             }
                         }
                         progressBar.max = videoIdListesi.length;
@@ -9873,6 +10116,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                 (yapilan, hedef) => { progressText.innerText = `📦 Video ${i + 1}/${videoIdListesi.length}: ${videoBaslik}\nYorumlar: ${yapilan}/${hedef}`; });
 
                         let excelData = fetchedExcel;
+                        let videoEksikSayisi = 0; // v10.8: Bu videoda yapay zekanın hiç göremediği yorum sayısı
 
                         if (isAI && rawCommentsForAI.length > 0 && !isCancelled) {
                             const isResumingThisVideoAI = bcp && bcp.stage === "bulk_ai_analysis" && bcp.currentVideoIndex === i && bcp.nestedAI;
@@ -9913,6 +10157,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             });
 
                             const aiSonuc = await yapayZekaMotorunuCalistir(rawCommentsForAI, geminiApiKey, aiTemplateText, aiTemplateSelect, progressText, progressBar, videoId, bulkCheckpoint.nestedAI);
+                            // v10.8: Motorun yazdığı eksik sayısını, nestedAI silinmeden önce alıyoruz
+                            videoEksikSayisi = Number(bulkCheckpoint.nestedAI && bulkCheckpoint.nestedAI.eksikYorumSayisi) || 0;
                             bulkCheckpoint.nestedAI = null;
                             if (aiSonuc === null) { isCancelled = true; break; }
 
@@ -9971,7 +10217,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         bulkCheckpoint.logMetaMap = bulkCheckpoint.logMetaMap || {};
                         bulkCheckpoint.logMetaMap[videoId] = {
                             videoBaslik, finalYorumSayisi, exportFormat, islemDetayi, isAI, includeReplies, flattenReplies, minLikesFilter, sablonAdiForLog, rpdBuVideoda, tarihAraligiMetni, kanalHandleForLog,
-                            selectedModelName, hamCekilenYorumAdedi: hamCekilenSayac, tarihAyari: globalTarihModu
+                            selectedModelName, hamCekilenYorumAdedi: hamCekilenSayac, tarihAyari: globalTarihModu,
+                            // v10.8: Aralık tam analiz edildi mi? (iptal yok + eksik yorum yok). Bulut hatası sonra eklenir.
+                            kapsamTamam: !isCancelled && videoEksikSayisi === 0
                         };
 
                         // v10.6: Rozet BURADA yazılmaz. Analiz bitmeden rozet yazarsak, işlem yarıda
@@ -10020,7 +10268,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                         storageUrl: null,
                                         folderUrl: null,
                                         hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
-                                        tarihAyari: meta.tarihAyari
+                                        tarihAyari: meta.tarihAyari,
+                                        kapsamTamam: meta.kapsamTamam !== false // v10.8: Hepsi incelenip reddedildi
                                     });
                                 } catch (logErr) {
                                     console.warn(`[Toplu Log Kurtarma] ${vid} loglanamadı:`, logErr);
@@ -10138,6 +10387,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                         })
                                     });
 
+                                    // v10.8: Sunucu "başarısız" derse sessizce geçme; hata olarak yakala (aşağıdaki catch)
+                                    if (!responseData || !responseData.success) {
+                                        throw new Error((responseData && responseData.error) || "Drive yükleme hatası.");
+                                    }
                                     if (responseData && responseData.success) {
                                         aiStorageDownloadUrl = responseData.fileUrl;
                                         aiStorageFolderUrl = responseData.folderUrl;
@@ -10158,6 +10411,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
 
                                         if (toplamSS > 0 && basarisizSS === toplamSS) {
                                             alert(`Sistemik Hata: [${videoTitle}] için hiçbir ekran görüntüsü yüklenemedi. Bu video atlanıyor. Tarayıcı eklentilerinizi kontrol edin.`);
+                                            // v10.8: Bu video için bulut hatası işaretle (log "yarım" yazılacak)
+                                            bulkCheckpoint.bulutHataliVideolar = bulkCheckpoint.bulutHataliVideolar || {};
+                                            bulkCheckpoint.bulutHataliVideolar[vid] = true;
                                             await versiyonKlasorunuTemizle(vid, versiyonKlasoru); // YENİ: Phase 2.1'de önden yüklenen yetim Excel dosyasını sil
                                             aktifCommitVideoId = null;
                                             aktifCommitSubFolder = null;
@@ -10179,7 +10435,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                                 tarihAraligi: meta.tarihAraligiMetni, kanalId: meta.kanalHandleForLog,
                                                 storageUrl: aiStorageDownloadUrl, folderUrl: aiStorageFolderUrl,
                                                 hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
-                                                tarihAyari: bulkCheckpoint.globalTarihModu
+                                                tarihAyari: bulkCheckpoint.globalTarihModu,
+                                                kapsamTamam: meta.kapsamTamam !== false // v10.8
                                             });
                                             // Başarıyla loglandığı için bekleyen listesinden çıkarıyoruz
                                             delete bulkCheckpoint.logMetaMap[vid];
@@ -10191,6 +10448,11 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                         if (bulkCheckpoint.logMetaMap) delete bulkCheckpoint.logMetaMap[vid]; // İptal edilen in-progress videonun logunu tamamen sil
                                     } else {
                                         console.error(`[Toplu] Video ${vid} Bulut Yükleme Hatası:`, driveErr);
+                                        // v10.8: Bu videonun verisi E-Tablo'ya gitmedi. Log "yarım" yazılacak ki
+                                        // sonraki analiz bu aralığı tekrar kapsasın. (Eskiden "Sonuç Yok / 0" yazılıyordu.)
+                                        bulkCheckpoint.bulutHataliVideolar = bulkCheckpoint.bulutHataliVideolar || {};
+                                        bulkCheckpoint.bulutHataliVideolar[vid] = true;
+                                        bulkIlerlemeKaydet(bulkCheckpoint);
                                     }
                                 }
                             } else {
@@ -10203,7 +10465,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                         tarihAraligi: meta.tarihAraligiMetni, kanalId: meta.kanalHandleForLog,
                                         storageUrl: null, folderUrl: null,
                                         hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
-                                        tarihAyari: bulkCheckpoint.globalTarihModu
+                                        tarihAyari: bulkCheckpoint.globalTarihModu,
+                                        kapsamTamam: meta.kapsamTamam !== false // v10.8
                                     });
                                     delete bulkCheckpoint.logMetaMap[vid];
                                     bulkIlerlemeKaydet(bulkCheckpoint);
@@ -10225,13 +10488,20 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 // İncelemeden hiçbir yorumu geçemeyen (veya baştan 0 sonuç veren) videoların son loglaması
                 if (bulkCheckpoint.logMetaMap && !isCancelled) {
                     for (const [vid, meta] of Object.entries(bulkCheckpoint.logMetaMap)) {
+                        // v10.8: Bu video incelemeden yorum geçirdi ama bulut aktarımı başarısız oldu mu?
+                        // Eskiden bu videolar da burada "Sonuç Yok / 0 yorum" diye loglanıyordu. Bir sonraki analiz
+                        // "çapa" bulamayıp videoyu "En Başından" tarıyordu (mükerrer log sebeplerinden biri).
+                        const onaylananlar = (bulkCheckpoint.videolaraGoreGrup && bulkCheckpoint.videolaraGoreGrup[vid]) || [];
+                        const bulutHatali = Boolean(bulkCheckpoint.bulutHataliVideolar && bulkCheckpoint.bulutHataliVideolar[vid]) || (meta.isAI && onaylananlar.length > 0);
+                        const logYorumSayisi = (meta.isAI && onaylananlar.length > 0) ? onaylananlar.length : meta.finalYorumSayisi;
+
                         // v10.7: İncelemeden hiç yorum geçmediyse (0 yorum) etiket "Sonuç Yok" olmalı.
                         // Eskiden işlem başında hazırlanan "AI Analizi Yapıldı" etiketi 0 yorumla yazılıyordu.
                         // (Rozet yorum sayısına baktığı için rozet etkilenmez; sadece log etiketi düzelir.)
-                        const dogruDetay = (meta.isAI && Number(meta.finalYorumSayisi) === 0 && meta.islemDetayi === "AI Analizi Yapıldı")
+                        const dogruDetay = (meta.isAI && Number(logYorumSayisi) === 0 && meta.islemDetayi === "AI Analizi Yapıldı")
                             ? "AI Analizi (Sonuç Yok)"
                             : meta.islemDetayi;
-                        await islemLogla(vid, meta.videoBaslik, meta.finalYorumSayisi, meta.exportFormat, dogruDetay, {
+                        await islemLogla(vid, meta.videoBaslik, logYorumSayisi, meta.exportFormat, dogruDetay, {
                             isAI: meta.isAI, includeReplies: meta.includeReplies, flattenReplies: meta.flattenReplies, minLikesFilter: meta.minLikesFilter,
                             sablonAdi: meta.sablonAdiForLog,
                             modelAdi: meta.selectedModelName || selectedModelName,
@@ -10239,7 +10509,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             tarihAraligi: meta.tarihAraligiMetni, kanalId: meta.kanalHandleForLog,
                             storageUrl: null, folderUrl: null,
                             hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
-                            tarihAyari: meta.tarihAyari
+                            tarihAyari: meta.tarihAyari,
+                            // v10.8: Bulut hatası varsa veya analiz eksikse "yarım". Değilse (gerçekten 0 sonuç) "tamam".
+                            kapsamTamam: meta.isAI ? (meta.kapsamTamam !== false && !bulutHatali) : null
                         });
                     }
                 }
@@ -10805,14 +11077,43 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
         }
 
         // Tarih objesini istenen "DD.MM.YYYY HH:MM" literal formatına dönüştürür.
+        // v10.8: Metin her zaman İSTANBUL saatiyle yazılır.
+        // Eski hata: Yazarken bilgisayarın saati kullanılıyordu, okurken (livaTarihCozumle) İstanbul saati.
+        // Türkiye dışındaki bir bilgisayarda bu ikisi tutmuyor, "kaldığı yer" saatlerce kayıyordu.
+        const livaIstanbulBicimci = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        });
         const livaTarihFormatla = (dateObj) => {
             if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return "Belirtilmedi";
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const y = dateObj.getFullYear();
-            const h = String(dateObj.getHours()).padStart(2, '0');
-            const min = String(dateObj.getMinutes()).padStart(2, '0');
-            return `${d}.${m}.${y} ${h}:${min}`;
+            const p = {};
+            livaIstanbulBicimci.formatToParts(dateObj).forEach(x => { p[x.type] = x.value; });
+            return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+        };
+
+        // v10.8: Akıllı Otomatik modda analizin BİTİŞ anı.
+        // Kural: Bitiş = bir önceki tam dakikanın son anı (örn. şimdi 14:30:45 ise 14:29:59.999).
+        // Sebep: Metin dakika hassasiyetinde ("14:29"). Sonraki analiz "14:29 + 1 dk = 14:30:00"dan başlar.
+        // Böylece iki analiz arasında ne boşluk (kayıp yorum) ne de çakışma (mükerrer yorum) kalır.
+        // Eskiden bitiş "şimdi" idi; 14:30:45 - 14:31:00 arası yazılan yorumlar hiç analiz edilmiyordu.
+        const livaOtomatikBitisHesapla = () => {
+            const dakikaBasi = new Date(Math.floor(Date.now() / 60000) * 60000 - 60000); // Bir önceki dakikanın başı
+            return {
+                bitisTimestamp: dakikaBasi.getTime() + 59999, // O dakikanın son milisaniyesi
+                bitisMetni: livaTarihFormatla(dakikaBasi)
+            };
+        };
+
+        // v10.8: Bir log kaydı "kaldığı yer" (çapa) olarak kullanılabilir mi?
+        // - Yeni loglarda "kapsam_tamamlandi" alanı vardır: true ise o tarih aralığındaki TÜM yorumlar
+        //   yapay zekadan geçmiştir (sonuç 0 olsa bile). Bu yüzden 0 yorumlu "Sonuç Yok" logu da çapa olur.
+        // - Eski loglarda bu alan yoktur: eski kural geçerli (yorum sayısı > 0 ise çapa).
+        // Eski hata: "Sonuç Yok" logları hiç sayılmıyordu. Video her seferinde "En Başından" analiz ediliyordu.
+        const logGecerliCapaMi = (l) => {
+            if (!l) return false;
+            if (l.kapsam_tamamlandi === true) return true;
+            if (l.kapsam_tamamlandi === false) return false; // Yarım kalmış analiz: üstüne devam edilmez
+            return (parseInt(l.indirilen_yorum_sayisi, 10) || 0) > 0; // Eski (alansız) loglar
         };
 
         // MİMARİ DÜZELTME: İstemci saat diliminden bağımsız, kesin GMT+3 (İstanbul) Zaman Çözümleyici
@@ -10883,7 +11184,10 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 return { exists: true, lastLog: validLogs[0], allLogs: validLogs };
             } catch (e) {
                 console.error("Ortak helper log çekme hatası:", e);
-                return { exists: false, allLogs: [] };
+                // v10.8: Eskiden hata olunca "geçmiş yok" deniyordu (exists:false).
+                // Sonuç: İnternet/izin hatasında video sessizce "En Başından" analiz ediliyordu.
+                // Artık "hata" bayrağı dönüyor; çağıran yer işlemi durduruyor.
+                return { exists: false, allLogs: [], hata: true, hataMesaji: e.message || String(e) };
             }
         }
 
@@ -10892,6 +11196,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
         // =========================================================================
         async function gecmisAnalizKontroluYap(videoId) {
             const analiz = await sonOtomatikAnaliziBul(videoId);
+            if (analiz.hata) return { exists: false, hata: true, hataMesaji: analiz.hataMesaji }; // v10.8: Hata gizlenmez
             if (!analiz.exists) return { exists: false };
 
             const enYeniData = analiz.lastLog;
@@ -11385,6 +11690,11 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 // RAM'de bulunamadıysa geriye dönük fallback olarak yardımcı fonksiyonu çalıştır
                 if (!sonAnalizZamani) {
                     const analiz = await sonOtomatikAnaliziBul(videoId);
+                    // v10.8: Geçmiş okunamadıysa "çakışma yok" deyip geçme; kullanıcıya sor.
+                    if (analiz.hata) {
+                        const devam = confirm(`Bu videonun geçmiş analizleri okunamadı (${analiz.hataMesaji}).\n\nTarih çakışması kontrol edilemedi. Yine de devam edilsin mi?`);
+                        return { islemOnaylandi: devam, duzeltilmisTarih: null };
+                    }
                     if (!analiz.exists) return { islemOnaylandi: true, duzeltilmisTarih: null };
                     sonAnalizZamani = analiz.lastLog.parsedEndDate || (analiz.lastLog.zaman_damgasi ? new Date(analiz.lastLog.zaman_damgasi).getTime() : 0);
                 }
