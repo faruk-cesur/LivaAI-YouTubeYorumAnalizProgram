@@ -7,7 +7,7 @@
     <!-- GÜNCELLENMİŞ GÜVENLİK KALKANI: Google Sheets (Apps Script) bağlantılarına izin verildi -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.gstatic.com https://script.google.com https://script.googleusercontent.com; img-src 'self' data: https:; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://*.gstatic.com; style-src 'self' 'unsafe-inline';">
 
-    <title>Liva AI 🤖 Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.0</title>
+    <title>Liva AI 🤖 Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.1</title>
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZjdlNTlhIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iNDUlIiBzdG9wLWNvbG9yPSIjZDRhZjM3Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzhhNmExYyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzEiIGZpbGw9IiMwYjFmM2EiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8dGV4dCB4PSIzMyIgeT0iNDUiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLCBUaW1lcywgc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmb250LXN0eWxlPSJpdGFsaWMiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9InVybCgjZykiPkw8L3RleHQ+Cjwvc3ZnPg==">
 
@@ -971,7 +971,7 @@
                 Liva AI 🤖
             </strong>
             <span style="font-size: 1.1rem; color: #555; font-weight: normal; display: block;">
-                Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.0
+                Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.1
             </span>
             <span style="font-size: 0.85rem; color: #e74c3c; font-weight: bold; display: block; margin-top: 10px; background: #fef2f2; padding: 5px; border-radius: 6px; border: 1px dashed #fca5a5;">
                 🔒 GÜVENLİ YETKİLİ GİRİŞİ
@@ -1012,7 +1012,7 @@
                     Liva AI 🤖
                 </strong>
                 <span style="font-size: 1.1rem; color: #555; font-weight: normal; display: block;">
-                    Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.0
+                    Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.1
                 </span>
             </h2>
 
@@ -2534,7 +2534,13 @@
 
                             // 429 (Hız Sınırı) ve 5xx (Sunucu Hataları) geçicidir, yeniden denenmelidir
                             const geciciHataKodlari = [429, 500, 502, 503, 504];
-                            if (!geciciHataKodlari.includes(response.status)) {
+                            // v11.1: YouTube bazı geçici sunucu hatalarını 400 koduyla döndürüyor (örn. "processingFailure").
+                            // Eskiden 400 = kalıcı hata sayılıp hiç tekrar denenmiyordu ve bütün analiz duruyordu.
+                            // Testte aynı istek birkaç dakika sonra sorunsuz çalıştı. Bu sebepler artık geçici sayılıyor.
+                            const youtubeSebep = parsedData?.error?.errors?.[0]?.reason || "";
+                            const geciciYoutubeSebepleri = ["processingFailure", "backendError", "internalError"];
+                            agHatasi.youtubeSebep = youtubeSebep;
+                            if (!geciciHataKodlari.includes(response.status) && !geciciYoutubeSebepleri.includes(youtubeSebep)) {
                                 agHatasi.isNonRetryable = true; // 400, 401, 403, 404 gibi kalıcı hatalar tekrar denenmez
                             }
 
@@ -2553,7 +2559,9 @@
                         }
 
                         // HTTP 429 durumunda daha uzun, diğer ağ hatalarında kademeli bekleme süresi
-                        const beklemeSuresi = (error.status === 429) ? (4000 * (i + 1)) : (2000 * (i + 1));
+                        // v11.1: YouTube'un geçici sunucu hatasında daha uzun bekle (5 sn, 10 sn) ki sunucu toparlansın
+                        const beklemeSuresi = (error.status === 429) ? (4000 * (i + 1))
+                            : (error.youtubeSebep ? (5000 * (i + 1)) : (2000 * (i + 1)));
                         console.warn(`Ağ/Kota uyarısı (${error.status || 'Hata'}), yeniden deneniyor... (${i + 1}/${denemeSayisi}) - Sebep: ${error.message}`);
                         const devam = await bekle(beklemeSuresi);
                         if (!devam) throw new Error("İşlem kullanıcı tarafından iptal edildi.");
@@ -2644,6 +2652,11 @@
             const reason = data?.error?.errors?.[0]?.reason || "";
 
             if (reason === "commentsDisabled") return "Bu videonun yorumları kapalı.";
+            // v11.1: YouTube'un kendi sunucusunda geçici işleme hatası (omXCMCcwKSs vakası).
+            // Aynı istek birkaç dakika sonra sorunsuz çalıştı; yani bizim isteğimiz hatalı değildi.
+            if (reason === "processingFailure" || reason === "backendError" || reason === "internalError") {
+                return "YouTube bu isteği o an işleyemedi (YouTube tarafında geçici sunucu hatası). Birkaç dakika sonra tekrar deneyin.";
+            }
             if (reason === "quotaExceeded" || reason === "dailyLimitExceeded") return "Yönetici API Kotası Gerçekten Dolmuş! Yeni bir anahtar girin veya yarını bekleyin.";
             if (reason === "keyInvalid" || reason === "badRequest") return "API Anahtarı Geçersiz! Sistem yöneticisiyle iletişime geçin.";
             if (reason === "videoNotFound") return "Video bulunamadı. Silinmiş veya gizli/kısıtlı olabilir.";
@@ -6277,7 +6290,7 @@
                 const yedekPaketi = {
                     _metadata: {
                         uygulama: "Liva AI",
-                        versiyon: "v11.0",
+                        versiyon: "v11.1",
                         yedeklemeZamani: new Date().toISOString(),
                         yedekleyenEposta: currentUserEmail,
                         yedekleyenIsim: currentUserAdSoyad,
