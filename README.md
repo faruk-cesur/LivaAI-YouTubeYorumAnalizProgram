@@ -3,7 +3,7 @@
 </h1>
 
 <h2 align="center">
-  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v10.9)</strong>
+  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v11.0)</strong>
 </h2>
 
 <h2 align="center">
@@ -57,6 +57,17 @@ Bu aracı kullanmak için bilgisayarınıza ekstra bir yazılım (Node.js, Pytho
 
 <br>
 <hr>
+
+## 🔎 Liva AI - Güncelleme Notları (v11.0)
+
+- **Engellenen Paket Kurtarma:** Google güvenlik filtresi bir paketi engellediğinde (tek bir sorunlu yorum yüzünden bile) eskiden paketin tamamı (100 veya 20 yorum) sessizce kayboluyordu. Artık paket ikiye bölünerek tekrar deneniyor; sadece sorunlu küçük parça atlanıyor. Kota frenli: analiz başına en fazla 40 ek istek.
+- **Derin Analizde Düşünme Payı:** Derin analiz (Cerrah) aşamasında Flash-Lite modellerine "orta" düzey düşünme payı veriliyor (Gemini 3.x: thinkingLevel, 2.5: thinkingBudget). RPD harcamaz; kararların kalitesini artırır. Desteklemeyen modelde otomatik kapanır.
+- **Çince / Japonca / Tayca Yorumlar:** Boşluksuz yazılan dillerdeki uzun yorumlar "4 kelimeden kısa" sayılıp hiç analiz edilmeden atılıyordu. Düzeltildi.
+- **İhtida Kalıpları:** Rusça ve Bengalce ihtida kalıplarındaki yazım hatası (Latin harfli "islam") düzeltildi.
+- **RPD Sayacı:** Engellenen istekler de artık kotadan düşülüyor (Google da düşüyor).
+
+- **Yapay Zeka Öneri Sayısı:** Loglara `ai_onerilen_yorum_sayisi` alanı eklendi. Yapay zekanın incelemeye sunduğu yorum sayısı artık kaydediliyor. Log tablosunda "Onaylanan / YZ Önerisi" şeklinde görünür (örn. 5 / 59). Böylece "yapay zeka bulamadı" ile "incelemede reddedildi" ayrımı yapılabilir. Eski loglarda bu alan boştur.
+- **Kural E (Mükerrer Log Denetimi):** "Sonuç Yok" + "En Başından" + harcanan RPD 0 + en az 100 ham yorum olan loglar bulunur. Bu videolar aslında hiç analiz edilmemiştir (genelde kota dolmuştur). Log silinince video tekrar "analiz edilmemiş" görünür.
 
 ## 🩺 Liva AI - Güncelleme Notları (v10.9)
 

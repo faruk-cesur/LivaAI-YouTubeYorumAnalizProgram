@@ -7,7 +7,7 @@
     <!-- GÜNCELLENMİŞ GÜVENLİK KALKANI: Google Sheets (Apps Script) bağlantılarına izin verildi -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.gstatic.com https://script.google.com https://script.googleusercontent.com; img-src 'self' data: https:; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://*.gstatic.com; style-src 'self' 'unsafe-inline';">
 
-    <title>Liva AI 🤖 Yapay Zeka Destekli YouTube Yorum Analiz Programı v10.9</title>
+    <title>Liva AI 🤖 Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.0</title>
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZjdlNTlhIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iNDUlIiBzdG9wLWNvbG9yPSIjZDRhZjM3Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzhhNmExYyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzEiIGZpbGw9IiMwYjFmM2EiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8dGV4dCB4PSIzMyIgeT0iNDUiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLCBUaW1lcywgc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmb250LXN0eWxlPSJpdGFsaWMiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9InVybCgjZykiPkw8L3RleHQ+Cjwvc3ZnPg==">
 
@@ -971,7 +971,7 @@
                 Liva AI 🤖
             </strong>
             <span style="font-size: 1.1rem; color: #555; font-weight: normal; display: block;">
-                Yapay Zeka Destekli YouTube Yorum Analiz Programı v10.9
+                Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.0
             </span>
             <span style="font-size: 0.85rem; color: #e74c3c; font-weight: bold; display: block; margin-top: 10px; background: #fef2f2; padding: 5px; border-radius: 6px; border: 1px dashed #fca5a5;">
                 🔒 GÜVENLİ YETKİLİ GİRİŞİ
@@ -1012,7 +1012,7 @@
                     Liva AI 🤖
                 </strong>
                 <span style="font-size: 1.1rem; color: #555; font-weight: normal; display: block;">
-                    Yapay Zeka Destekli YouTube Yorum Analiz Programı v10.9
+                    Yapay Zeka Destekli YouTube Yorum Analiz Programı v11.0
                 </span>
             </h2>
 
@@ -1762,7 +1762,7 @@
                                         <th style="padding:6px; text-align:left; position: sticky; top: 0; background: #f1f5f9; z-index: 2;">
                                             Çekilen Yorum Adedi (Ham)</th>
                                         <th style="padding:6px; text-align:left; position: sticky; top: 0; background: #f1f5f9; z-index: 2;">
-                                            Yorum Sayısı</th>
+                                            Yorum Sayısı<br><span style="font-weight:normal; font-size:11px; color:#64748b;">(Onaylanan / YZ Önerisi)</span></th>
                                         <th style="padding:6px; text-align:left; position: sticky; top: 0; background: #f1f5f9; z-index: 2;">
                                             Yapay Zeka</th>
                                         <th style="padding:6px; text-align:left; position: sticky; top: 0; background: #f1f5f9; z-index: 2;">
@@ -4487,6 +4487,11 @@
                     // false = hayır (iptal, atlanan paket, bulut hatası). Sonraki analiz bu aralığı tekrar kapsar.
                     // null  = yapay zeka logu değil / bilinmiyor.
                     kapsam_tamamlandi: typeof ekstraDetaylar.kapsamTamam === 'boolean' ? ekstraDetaylar.kapsamTamam : null,
+                    // v11.0: Yapay zekanın İNCELEMEYE sunduğu yorum sayısı (insan onayından ÖNCE).
+                    // "Onaylanan / Önerilen" karşılaştırması: Az öneri = yapay zeka bulamadı,
+                    // çok öneri + az onay = insan reddetti. null = eski log veya yapay zeka çalışmadı.
+                    ai_onerilen_yorum_sayisi: (ekstraDetaylar.aiOnerilenSayisi === null || ekstraDetaylar.aiOnerilenSayisi === undefined || !Number.isFinite(Number(ekstraDetaylar.aiOnerilenSayisi)))
+                        ? null : Number(ekstraDetaylar.aiOnerilenSayisi),
                     // v10.5 TANI ALANLARI (hatanın sebebini sonradan görmek için):
                     // model_kaynagi: "liste" = model açılır listeden geldi (normal)
                     //                "yedek-metin" = liste boştu, kodun içindeki yedek isim kullanıldı (HATA)
@@ -5042,7 +5047,7 @@
                         <td style="padding:6px;text-align:center">${klasorGosterim}</td>
                         <td style="padding:6px;text-align:center">${escapeHTML(k.cikti_formati)}</td>
                         <td style="padding:6px;text-align:center">${escapeHTML(k.cekilen_yorum_adedi_ham || 0)}</td>
-                        <td style="padding:6px;text-align:center">${escapeHTML(k.indirilen_yorum_sayisi)}</td>
+                        <td style="padding:6px;text-align:center" title="Onaylanan / Yapay zekanın önerdiği">${escapeHTML(k.indirilen_yorum_sayisi)}${(k.ai_onerilen_yorum_sayisi === null || k.ai_onerilen_yorum_sayisi === undefined) ? '' : `<span style="color:#94a3b8;"> / ${escapeHTML(k.ai_onerilen_yorum_sayisi)}</span>`}</td>
                         <td style="padding:6px;text-align:center">${k.yapay_zeka_kullanildi ? "✅" : "❌"}</td>
                         <td style="padding:6px;">${escapeHTML(k.yapay_zeka_modeli || "Belirtilmedi")}</td>
                         <td style="padding:6px;text-align:center">${k.alt_yanitlar_dahil ? "✅" : "❌"}</td>
@@ -6272,7 +6277,7 @@
                 const yedekPaketi = {
                     _metadata: {
                         uygulama: "Liva AI",
-                        versiyon: "v10.9",
+                        versiyon: "v11.0",
                         yedeklemeZamani: new Date().toISOString(),
                         yedekleyenEposta: currentUserEmail,
                         yedekleyenIsim: currentUserAdSoyad,
@@ -6884,6 +6889,10 @@
         //      kaydedilmiş) → en YENİ kalır, eskiler SİLİNİR
         //      (Örnek dcWf8KPXDAE: iki log aynı, biri silinir.)
         //   D) Farklı aralıklı birden fazla "En Başından" + "Yapıldı" logu → otomatik SİLİNMEZ, "Elle Bak" listesi
+        //   E) (v11.0) "Sonuç Yok" + "En Başından" + harcanan RPD = 0 + ham yorum ≥ 100 → SİL
+        //      Yapay zekaya tek istek bile gitmemiş; video aslında HİÇ analiz edilmemiş (genelde kota bitmiş).
+        //      Bu log, videoyu "analiz edildi" rozetiyle gizliyordu. Silinince video tekrar analiz listesine döner.
+        //      Bu kural, videonun TEK logunu da silebilir (bilerek). Diğer kurallar her videoya 1 log bırakır.
         //
         // SİLME ŞEKLİ: Sadece log kaydı silinir (bulutuAtla = true). Drive ve E-Tablo'ya DOKUNULMAZ.
         // Sebep: Silinen logların kendine ait bulut verisi yok ya da korunan logla PAYLAŞIYOR.
@@ -6919,6 +6928,16 @@
             return m ? `${m[3]}${m[2]}${m[1]}${m[4]}${m[5]}` : "";
         };
 
+        // KURAL E: Yapay zekanın hiç çalışmadığı boş log mu?
+        // kapsam_tamamlandi === true olan yeni loglar hariç: Devam analizinde yeni yorum yoksa RPD 0 olması normaldir.
+        const MK_E_MIN_HAM = 100;
+        const mkHicCalismamisMi = (l) =>
+            mkSonucYokMu(l) && mkEnBasindanMi(l) &&
+            (parseInt(l.harcanan_rpd, 10) || 0) === 0 &&
+            (parseInt(l.cekilen_yorum_adedi_ham, 10) || 0) >= MK_E_MIN_HAM &&
+            l.kapsam_tamamlandi !== true;
+        const MK_E_SEBEP = "E) Yapay zeka hiç çalışmamış (RPD 0, çok yorum) — video aslında analiz edilmemiş";
+
         // Bir grubun loglarını değerlendirir. Dönüş: { sil: [{log, sebep}], elleBak: bool }
         function mukerrerGrubuDegerlendir(grup) {
             const sil = new Map(); // firebase_doc_id -> sebep
@@ -6949,7 +6968,13 @@
                 if (ayniAralik || kapsaniyor) sil.set(s.firebase_doc_id, "A) Boş (Sonuç Yok) log; aynı aralığı kapsayan dolu analiz var");
             });
 
-            // KURAL B: Hiç "En Başından + Yapıldı" yoksa, "En Başından + Sonuç Yok" loglarından en yenisi kalır
+            // KURAL E: Yapay zekanın hiç çalışmadığı boş loglar (A'da silinmediyse)
+            sonucYoklar.forEach(s => {
+                if (!sil.has(s.firebase_doc_id) && mkHicCalismamisMi(s)) sil.set(s.firebase_doc_id, MK_E_SEBEP);
+            });
+
+            // KURAL B: Hiç "En Başından + Yapıldı" yoksa, "En Başından + Sonuç Yok" loglarından en yenisi kalır.
+            // v11.0: Korunan log, yapay zekanın GERÇEKTEN çalıştığı en yeni log olur (E'ye takılanlar sayılmaz).
             if (kalanYapildiEnBasindan.length === 0) {
                 const bosEnBasindan = sonucYoklar
                     .filter(s => mkEnBasindanMi(s) && !sil.has(s.firebase_doc_id))
@@ -6987,16 +7012,18 @@
             mukerrerPlan = [];
             mukerrerElleBak = [];
             gruplar.forEach((grup, anahtar) => {
-                if (grup.length < 2) return; // Tek loglu video: dokunulacak bir şey yok
+                // v11.0: Tek loglu videolar da değerlendiriliyor (Kural E için). Diğer kurallar zaten 2+ log ister.
                 const sonuc = mukerrerGrubuDegerlendir(grup);
                 mukerrerPlan.push(...sonuc.sil);
                 if (sonuc.elleBak) mukerrerElleBak.push({ anahtar, grup });
             });
 
-            // Güvenlik: Hiçbir grupta TÜM loglar silinmemeli (her videoya en az 1 log kalır)
+            // Güvenlik: Hiçbir grupta TÜM loglar silinmemeli (her videoya en az 1 log kalır).
+            // v11.0 istisnası: Silinenlerin HEPSİ Kural E ise izin var (video zaten analiz edilmemiş).
             const silinecekIdler = new Set(mukerrerPlan.map(p => p.log.firebase_doc_id));
+            const kuralEIdler = new Set(mukerrerPlan.filter(p => p.sebep === MK_E_SEBEP).map(p => p.log.firebase_doc_id));
             for (const grup of gruplar.values()) {
-                if (grup.length > 0 && grup.every(l => silinecekIdler.has(l.firebase_doc_id))) {
+                if (grup.length > 0 && grup.every(l => silinecekIdler.has(l.firebase_doc_id)) && !grup.every(l => kuralEIdler.has(l.firebase_doc_id))) {
                     mukerrerPlan = [];
                     return alert("Güvenlik durdurması: Bir videonun tüm logları silinecekti. İşlem iptal edildi. Lütfen bu durumu bildirin.");
                 }
@@ -7030,8 +7057,9 @@
             const durum = document.getElementById('adminLogDurum');
             if (durum) durum.innerText =
                 `🔁 ${etkilenenVideo} videoda ${mukerrerPlan.length} FAZLA log bulundu ` +
-                `(A: ${sebepSayilari.A || 0} boş log dolu analizin yanında, B: ${sebepSayilari.B || 0} tekrarlanan boş analiz, C: ${sebepSayilari.C || 0} iki kez loglanmış analiz). ` +
-                `Her videonun 1 logu korunuyor. Sadece LOG silinir; Drive ve E-Tabloya dokunulmaz.` +
+                `(A: ${sebepSayilari.A || 0} boş log dolu analizin yanında, B: ${sebepSayilari.B || 0} tekrarlanan boş analiz, C: ${sebepSayilari.C || 0} iki kez loglanmış analiz, ` +
+                `E: ${sebepSayilari.E || 0} yapay zekanın hiç çalışmadığı analiz). ` +
+                `A/B/C'de her videonun 1 logu korunur; E'deki videolar "analiz edilmemiş" duruma döner. Sadece LOG silinir; Drive ve E-Tabloya dokunulmaz.` +
                 (mukerrerElleBak.length ? ` ⚠️ ${mukerrerElleBak.length} video elle incelenmeli (F12 konsol).` : "");
             if (silBtn) {
                 silBtn.style.display = 'inline-block';
@@ -7071,7 +7099,7 @@
             const videoSayisi = new Set(hedefler.map(mukerrerGrupAnahtari)).size;
             const onayMetni =
                 `${videoSayisi} videoya ait ${hedefler.length} FAZLA log silinecek.\n\n` +
-                `• Her videonun en değerli 1 logu KORUNUR.\n` +
+                `• Her videonun en değerli 1 logu KORUNUR (Kural E hariç: o videolar "analiz edilmemiş" olur).\n` +
                 `• Sadece log kaydı silinir. Drive klasörlerine ve E-Tablo satırlarına DOKUNULMAZ.\n` +
                 `• Video rozetleri kalan loglara göre yeniden hesaplanır.\n` +
                 `• Log silme geri alınamaz (JSON yedeğinden geri yüklenebilir).\n\n` +
@@ -7376,6 +7404,100 @@
         // =========================================================================================
         // YAPAY ZEKA MİMARİSİ (AŞAMA 1) - RADAR (YENİ ŞABLON DESTEĞİ İLE)
         // =========================================================================================
+        // =========================================================================
+        // v11.0: YAPAY ZEKA KALİTE YARDIMCILARI
+        // =========================================================================
+
+        // (a) "Model yanıt vermedi / engelledi" hatası.
+        // Eski hata: Google güvenlik filtresi bir paketi engellediğinde (tek bir kötü yorum yüzünden bile)
+        // program "bu pakette uygun yorum yok" diyip [] dönüyordu. 100 yorumluk paketin TAMAMI sessizce
+        // kayboluyordu. Artık bu durum ayrı bir hata olarak fırlatılıyor ve paket ikiye bölünüp tekrar deneniyor.
+        function yzEngelHatasi(asama, sebep) {
+            const hata = new Error(`[${asama}] Model yanıtı engellendi veya boş geldi (${sebep}).`);
+            hata.engellendi = true;
+            return hata;
+        }
+
+        // (b) Modelin cevabındaki metni alır. "Düşünme" açıkken cevap birden fazla parçaya bölünebilir;
+        // düşünce parçaları (thought) atlanır, sadece asıl cevap birleştirilir.
+        function yzYanitMetni(candidate) {
+            const parcalar = (candidate && candidate.content && candidate.content.parts) || [];
+            return parcalar.filter(p => !p.thought).map(p => p.text || "").join("");
+        }
+
+        // (c) DÜŞÜNME (thinking) AYARI — RPD HARCAMAZ.
+        // Flash-Lite modelleri varsayılan olarak neredeyse hiç "düşünmeden" cevap verir.
+        // Derin analizde (Cerrah) modele kısa bir düşünme payı vermek, kararlarını belirgin şekilde iyileştirir.
+        // Bu ayar istek SAYISINI artırmaz (günlük 500 RPD aynı kalır); sadece cevap birkaç saniye uzar.
+        //   - Gemini 3.x modelleri: thinkingLevel ("minimal" | "low" | "medium" | "high")
+        //   - Gemini 2.5 Flash / Flash-Lite: thinkingBudget (token sayısı; Flash-Lite için en az 512)
+        // Model bu ayarı desteklemezse (400 hatası) ayar o model için kapatılır ve istek ayarsız tekrarlanır.
+        const yzDusunmeDesteklenmeyenModeller = new Set();
+        function yzDusunmeAyari(modelAdi, seviye) {
+            const m = String(modelAdi || "").toLowerCase();
+            if (yzDusunmeDesteklenmeyenModeller.has(m)) return null;
+            if (/gemini-3/.test(m)) return { thinkingLevel: seviye };
+            if (/gemini-2\.5-flash/.test(m)) return { thinkingBudget: seviye === "medium" ? 2048 : 1024 };
+            return null; // Bilinmeyen model: hiç dokunma
+        }
+
+        // (d) Düşünme ayarıyla istek at; model desteklemiyorsa ayarsız tekrar dene.
+        async function yzIstekGonder(url, requestBody, modelAdi) {
+            const istekSecenekleri = () => ({
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(requestBody)
+            });
+            try {
+                return await guvenliFetch(url, istekSecenekleri(), 3, true);
+            } catch (hata) {
+                const dusunmeVar = requestBody.generationConfig && requestBody.generationConfig.thinkingConfig;
+                if (dusunmeVar && hata.status === 400) {
+                    console.warn(`[Düşünme Ayarı] ${modelAdi} bu ayarı desteklemiyor; ayarsız devam ediliyor.`, hata.message);
+                    yzDusunmeDesteklenmeyenModeller.add(String(modelAdi || "").toLowerCase());
+                    delete requestBody.generationConfig.thinkingConfig;
+                    return await guvenliFetch(url, istekSecenekleri(), 3, true);
+                }
+                throw hata;
+            }
+        }
+
+        // (e) ENGELLENEN PAKETİ İKİYE BÖLEREK DENEME.
+        // Bir paket engellenirse ikiye bölünür; her yarı ayrı denenir. Sorunlu yorum tek başına kalana kadar
+        // devam eder. Sadece o tek yorum atlanır, diğer 99 yorum kurtulur.
+        // Maliyet: Sadece engel olduğunda birkaç ek RPD. Normal durumda hiç ek istek yok.
+        // Güvenlik freni (kota yakmasın diye):
+        //   - Parça 5 yorum veya daha az olunca daha fazla bölünmez, o küçük parça atlanır.
+        //   - Bir analizde bölme için en fazla 40 ek istek harcanır. Bütçe biterse paket "atlanan"
+        //     listesine düşer ve analiz sonunda kurtarma sorusuyla tekrar denenebilir.
+        // Radar: yorumların SIRA numaralarını döner (sağ yarının numaraları kaydırılarak birleştirilir).
+        // Cerrah: hazır Excel satırları döner (sıra numarası gerekmez).
+        let yzEngellenenYorumSayisi = 0;
+        let yzBolmeButcesi = 40; // yapayZekaMotorunuCalistir her başladığında 40'a sıfırlanır
+        async function yzBolerekIste(asama, batch, istekFn) {
+            try {
+                return await istekFn(batch);
+            } catch (hata) {
+                if (!hata.engellendi) throw hata; // Ağ/kota hataları eski tekrar deneme mantığına gider
+                if (batch.length <= 5) {
+                    yzEngellenenYorumSayisi += batch.length;
+                    console.warn(`${hata.message} ${batch.length} yorumluk küçük parça atlandı:`, batch.map(c => String(c["Yorum Metni"] || "").slice(0, 80)));
+                    return [];
+                }
+                if (yzBolmeButcesi <= 0) throw hata; // Bütçe bitti: normal hata gibi davran (paket "atlanan" olur)
+                yzBolmeButcesi -= 2;
+                if (isCancelled) return [];
+                const orta = Math.ceil(batch.length / 2);
+                console.warn(`${hata.message} Paket ikiye bölünüyor (${batch.length} → ${orta} + ${batch.length - orta}).`);
+                const sol = await yzBolerekIste(asama, batch.slice(0, orta), istekFn);
+                if (!(await bekle(2000)) || isCancelled) return sol;
+                const sag = await yzBolerekIste(asama, batch.slice(orta), istekFn);
+                return asama === "Radar" ? [...sol, ...sag.map(id => id + orta)] : [...sol, ...sag];
+            }
+        }
+        const radarBolerekIste = (batch, ...args) => yzBolerekIste("Radar", batch, (b) => radarIstekAt(b, ...args));
+        const cerrahBolerekIste = (batch, ...args) => yzBolerekIste("Cerrah", batch, (b) => cerrahIstekAt(b, ...args));
+
         async function radarIstekAt(batchData, apiKey, userPrompt, templateType, modelOverride) {
             const selectedModel = modelOverride || document.getElementById('aiModelSelect').value;
             if (getDailyRPD(selectedModel) <= 0) throw new Error("RPD_LIMIT");
@@ -7432,29 +7554,23 @@ EXAMPLE OUTPUT: [0, 2, 5, 12]`;
             const safeKey = encodeURIComponent(apiKey);
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/${selectedModel}:generateContent?key=${safeKey}`;
 
-            const data = await guvenliFetch(geminiUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(requestBody)
-            }, 3, true);
+            const data = await yzIstekGonder(geminiUrl, requestBody, selectedModel);
 
-            // Güvenlik ve İçerik Filtresi Kontrolü (Safety / Finish Reason)
+            // v11.0: Boş/engelli yanıt artık "uygun yorum yok" SAYILMIYOR; ayrı hata olarak fırlatılıyor
+            // ve paket ikiye bölünerek tekrar deneniyor (bkz. yzBolerekIste).
             if (!data || !data.candidates || data.candidates.length === 0) {
-                console.warn("[Radar] Model boş yanıt döndürdü.");
-                return [];
+                decreaseRPD(selectedModel); // v11.0: Google bu isteği de kotadan düşer; yerel sayaç da düşsün
+                throw yzEngelHatasi("Radar", (data && data.promptFeedback && data.promptFeedback.blockReason) || "aday yok");
             }
 
             const candidate = data.candidates[0];
-            if (candidate.finishReason === "SAFETY") {
-                console.warn("[Radar] Bu paket güvenlik filtresi (SAFETY) nedeniyle engellendi.");
-                return [];
+            const radarMetni = yzYanitMetni(candidate);
+            if (["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"].includes(candidate.finishReason) || !radarMetni.trim()) {
+                decreaseRPD(selectedModel); // v11.0: Engellenen istek de kotadan düşülür
+                throw yzEngelHatasi("Radar", candidate.finishReason || "içerik yok");
             }
 
-            if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
-                return [];
-            }
-
-            let rawText = candidate.content.parts[0].text || "";
+            let rawText = radarMetni;
             // Markdown bloklarını ve gereksiz boşlukları güvenle temizle
             rawText = rawText.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
 
@@ -7650,32 +7766,30 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 ]
             };
 
+            // v11.0: Derin analizde modele "orta" düzey düşünme payı veriliyor (RPD harcamaz, bkz. yzDusunmeAyari)
+            const cerrahDusunme = yzDusunmeAyari(selectedModel, "medium");
+            if (cerrahDusunme) requestBody.generationConfig.thinkingConfig = cerrahDusunme;
+
             const safeKey = encodeURIComponent(apiKey);
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/${selectedModel}:generateContent?key=${safeKey}`;
 
-            const data = await guvenliFetch(geminiUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(requestBody)
-            }, 3, true);
+            const data = await yzIstekGonder(geminiUrl, requestBody, selectedModel);
 
-            // Güvenlik ve İçerik Kontrolü
+            // v11.0: Boş/engelli yanıt artık sessizce [] DÖNMÜYOR. Eskiden Radar'ın seçtiği 20 değerli yorum
+            // tek bir sorunlu yorum yüzünden kayboluyordu. Artık paket ikiye bölünerek tekrar deneniyor.
             if (!data || !data.candidates || data.candidates.length === 0) {
-                console.warn("[Cerrah] Model boş yanıt döndürdü.");
-                return [];
+                decreaseRPD(selectedModel); // v11.0: Google bu isteği de kotadan düşer; yerel sayaç da düşsün
+                throw yzEngelHatasi("Cerrah", (data && data.promptFeedback && data.promptFeedback.blockReason) || "aday yok");
             }
 
             const candidate = data.candidates[0];
-            if (candidate.finishReason === "SAFETY") {
-                console.warn("[Cerrah] Bu paket güvenlik filtresi (SAFETY) nedeniyle engellendi.");
-                return [];
+            const cerrahMetni = yzYanitMetni(candidate);
+            if (["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"].includes(candidate.finishReason) || !cerrahMetni.trim()) {
+                decreaseRPD(selectedModel); // v11.0: Engellenen istek de kotadan düşülür
+                throw yzEngelHatasi("Cerrah", candidate.finishReason || "içerik yok");
             }
 
-            if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
-                return [];
-            }
-
-            let rawText = candidate.content.parts[0].text || "";
+            let rawText = cerrahMetni;
             rawText = rawText.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
 
             const baslangic = rawText.indexOf('[');
@@ -7868,6 +7982,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 : document.getElementById('aiModelSelect').value;
 
             const kayitliIlerleme = baseCheckpoint && baseCheckpoint.stage === "ai_analysis" ? baseCheckpoint : null;
+            // v11.0: Engellenen paketleri bölme bütçesini her analizde (devam etmede de) sıfırla
+            yzBolmeButcesi = 40;
+            yzEngellenenYorumSayisi = 0;
 
             // Onay işlemi global panelde yapıldığı için ek alert sormadan direkt verileri hafızadan doldur
             if (kayitliIlerleme) {
@@ -7889,11 +8006,15 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     const wordCount = text.split(/\s+/).filter(w => w.length > 0).length;
 
                     // 1. İSTİSNA KONTROLÜ: İhtida veya İslam'ı seçme ile ilgili bir kelime geçiyorsa kısa da olsa KESİNLİKLE SAKLA.
-                    const ihtidaRegex = /(converted|reverted|muslim now|shahada|islam'ı seçtim|müslüman oldum|kelime-i şehadet|şehadet getirdim|I became a Muslim|I will become a Muslim|I accept Islam|أصبحت مسلماً|سأصبح مسلماً|أقبل الإسلام|Me convertí al islam|Me convertiré al islam|Acepto el islam|Je suis devenu musulman|Je deviendrai musulman|J'accepte l'islam|Ich bin Muslim geworden|Ich werde Muslim werden|Ich nehme den Islam an|Eu me tornei muçulmano|Eu me tornarei muçulmano|Eu aceito o Islã|Я стал мусульманином|Я стану мусульманином|Я принимаю islam|我成为了穆斯林|我将成为穆斯林|我接受伊斯兰教|ムスリムになりました|ムスリムになります|イスラム教を受け入れます|मुस्लिम बन गया हूँ|मैं मुस्लिम बनूँगा|मैं इस्लाम स्वीकार करता हूँ|আমি মুসলিম হয়েছি|আমি মুসলিম হব|আমি islam গ্রহণ করছি|Saya menjadi muslim|Saya akan menjadi muslim|Saya menerima Islam|Müzlim boldum|Müzlim bolaman|Islomni qabul qilaman|Müslüman boldum|Müslüman bolom|Islamdı kabıl alam|Men musulman boldym|Men musulman bolamyn|Islamdy qabıldaimyn|Ja postao sam musliman|Ja ću postati musliman|Prihvatam islam|Sono diventato musulmano|Diventerò musulmano|Accetto l'islam|Ik ben moslim geworden|Ik zal moslim worden|Ik accepteer de islam|Zostałem muzułmaninem|Zostanę muzułmaninem|Przyjmuję islam|Naging Muslim ako|Magiging Muslim ako|Tinatanggap ko ang Islam|Men musulman boldum|Men musulman bolaryn|Yslamy kabul edýärin|أشهد|أسلمت)/i;
+                    const ihtidaRegex = /(converted|reverted|muslim now|shahada|islam'ı seçtim|müslüman oldum|kelime-i şehadet|şehadet getirdim|I became a Muslim|I will become a Muslim|I accept Islam|أصبحت مسلماً|سأصبح مسلماً|أقبل الإسلام|Me convertí al islam|Me convertiré al islam|Acepto el islam|Je suis devenu musulman|Je deviendrai musulman|J'accepte l'islam|Ich bin Muslim geworden|Ich werde Muslim werden|Ich nehme den Islam an|Eu me tornei muçulmano|Eu me tornarei muçulmano|Eu aceito o Islã|Я стал мусульманином|Я стану мусульманином|Я принимаю ислам|Я принял ислам|Я приняла ислам|我成为了穆斯林|我将成为穆斯林|我接受伊斯兰教|ムスリムになりました|ムスリムになります|イスラム教を受け入れます|मुस्लिम बन गया हूँ|मैं मुस्लिम बनूँगा|मैं इस्लाम स्वीकार करता हूँ|আমি মুসলিম হয়েছি|আমি মুসলিম হব|আমি ইসলাম গ্রহণ করছি|Saya menjadi muslim|Saya akan menjadi muslim|Saya menerima Islam|Müzlim boldum|Müzlim bolaman|Islomni qabul qilaman|Müslüman boldum|Müslüman bolom|Islamdı kabıl alam|Men musulman boldym|Men musulman bolamyn|Islamdy qabıldaimyn|Ja postao sam musliman|Ja ću postati musliman|Prihvatam islam|Sono diventato musulmano|Diventerò musulmano|Accetto l'islam|Ik ben moslim geworden|Ik zal moslim worden|Ik accepteer de islam|Zostałem muzułmaninem|Zostanę muzułmaninem|Przyjmuję islam|Naging Muslim ako|Magiging Muslim ako|Tinatanggap ko ang Islam|Men musulman boldum|Men musulman bolaryn|Yslamy kabul edýärin|أشهد|أسلمت)/i;
                     if (ihtidaRegex.test(text)) return true;
 
                     // 2. KURAL: 4 kelimeden kısaysa (ve ihtida içermiyorsa) kesinlikle ÇÖPE AT
-                    if (wordCount < 4) return false;
+                    // v11.0 DÜZELTME: Çince, Japonca, Tayca gibi dillerde kelimeler arasında BOŞLUK yok.
+                    // Eskiden uzun bir Japonca yorum "1 kelime" sayılıp hiç yapay zekaya gitmeden atılıyordu.
+                    // Artık boşluksuz metin 20 karakterden uzunsa yorum korunuyor.
+                    const bosluksuzUzunluk = text.replace(/\s+/g, "").length;
+                    if (wordCount < 4 && bosluksuzUzunluk < 20) return false;
 
                     // 3. KURAL: Uzun olsa bile sadece emoji veya klasik övgülerden (spam) oluşuyorsa ÇÖPE AT
                     const spamRegex = /^(mashallah|maşallah|subhanallah|alhamdulillah|allahu akbar|good video|thanks|harika|teşekkürler|amin|amen|salaam alaikum|wow|omg|❤️|👍|🔥|\s)+$/i;
@@ -7955,7 +8076,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 while (!basarili && deneme < 3) {
                     if (isCancelled) return null;
                     try {
-                        const secilenIdler = await radarIstekAt(batch, apiKey, promptText, isDefault, activeModel);
+                        const secilenIdler = await radarBolerekIste(batch, apiKey, promptText, isDefault, activeModel); // v11.0
                         if (Array.isArray(secilenIdler)) {
                             secilenIdler.forEach(id => {
                                 if (batch[id]) filtrelenmisYorumlar.push(batch[id]);
@@ -8034,7 +8155,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 while (!basarili && deneme < 3) {
                     if (isCancelled) return null;
                     try {
-                        const detayliPaket = await cerrahIstekAt(batch, apiKey, promptText, isDefault, activeModel);
+                        const detayliPaket = await cerrahBolerekIste(batch, apiKey, promptText, isDefault, activeModel); // v11.0
                         if (Array.isArray(detayliPaket) && detayliPaket.length > 0) {
                             nihaiExcelVerisi.push(...detayliPaket);
                         }
@@ -8100,7 +8221,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         const devamEtti = await kuyrukCalistir(
                             atlananRadarYorumlari,
                             radarBatchSize,
-                            (batch) => radarIstekAt(batch, apiKey, promptText, isDefault, activeModel),
+                            (batch) => radarBolerekIste(batch, apiKey, promptText, isDefault, activeModel), // v11.0
                             (secilenIdler, batch) => {
                                 if (Array.isArray(secilenIdler)) {
                                     secilenIdler.forEach(id => { if (batch[id]) filtrelenmisYorumlar.push(batch[id]); });
@@ -8120,7 +8241,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         const devamEtti = await kuyrukCalistir(
                             atlananCerrahYorumlari,
                             cerrahBatchSize,
-                            (batch) => cerrahIstekAt(batch, apiKey, promptText, isDefault, activeModel),
+                            (batch) => cerrahBolerekIste(batch, apiKey, promptText, isDefault, activeModel), // v11.0
                             (detayliPaket) => {
                                 if (Array.isArray(detayliPaket) && detayliPaket.length > 0) {
                                     nihaiExcelVerisi.push(...detayliPaket);
@@ -8688,6 +8809,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                 let dateOfLastComment = "Tarih Bulunamadı";
                 // v10.8: Log kaydındaki "kapsam_tamamlandi" alanı için iki bilgi:
                 let analizEksikSayisi = 0;  // Yapay zekanın hiç göremediği yorum sayısı
+                let aiOnerilenSayisi = null; // v11.0: Yapay zekanın incelemeye sunduğu yorum sayısı
                 let bulutHatasi = false;    // Drive/E-Tablo aktarımı başarısız oldu mu?
 
                 if (isAI && rawCommentsForAI.length > 0 && !isCancelled) {
@@ -8742,6 +8864,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     if (!cp || cp.stage !== "screenshot_generation") {
                         progressContainer.style.display = 'none';
                         const reviewData = (cp && cp.stage === "review") ? cp.aiVerisi : aiResultData;
+                        // v11.0: İncelemeye sunulan sayı. Checkpoint'e de yazıyoruz ki "devam et" sonrası kaybolmasın.
+                        aiOnerilenSayisi = Array.isArray(reviewData) ? reviewData.length : null;
+                        baseCheckpoint.aiOnerilenSayisi = aiOnerilenSayisi;
                         onaylanmisVeriler = await aiSonuclariniIncele(reviewData, aiTemplateSelect, baseCheckpoint);
                         progressContainer.style.display = 'block';
 
@@ -8767,7 +8892,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                 hamCekilenYorumAdedi: hamCekilenSayac,
                                 tarihAyari: window.tarihModu, // HATA DÜZELTİLDİ: Reddedilen loglarda da tarih modu aktarılıyor
                                 // v10.8: Yorumların hepsi incelendi ve reddedildi = aralık tamam (eksik yoksa)
-                                kapsamTamam: analizEksikSayisi === 0
+                                kapsamTamam: analizEksikSayisi === 0,
+                                aiOnerilenSayisi // v11.0
                             });
                             firebaseVerileriniGuncelle();
 
@@ -8783,6 +8909,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     } else {
                         // Zaten doğrudan ekran görüntüsü aşamasından geliyorsa veriyi doğrudan al
                         excelData = cp.excelData;
+                        aiOnerilenSayisi = Number.isFinite(cp.aiOnerilenSayisi) ? cp.aiOnerilenSayisi : null; // v11.0
                     }
 
                     const versiyonKlasoru = tarihAraligiMetni;
@@ -8959,7 +9086,9 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             hamCekilenYorumAdedi: hamCekilenSayac,
                             tarihAyari: window.tarihModu,
                             // v10.8: İptal edilmediyse ve eksik yoksa aralık tamamdır (yeni yorum yoksa da tamamdır)
-                            kapsamTamam: !isCancelled && analizEksikSayisi === 0
+                            kapsamTamam: !isCancelled && analizEksikSayisi === 0,
+                            // v11.0: Yapay zeka hiç öneri sunmadıysa 0; iptal edildiyse bilinmiyor (null)
+                            aiOnerilenSayisi: aiOnerilenSayisi !== null ? aiOnerilenSayisi : (isCancelled ? null : 0)
                         });
                         firebaseVerileriniGuncelle();
                     }
@@ -9009,7 +9138,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                     hamCekilenYorumAdedi: hamCekilenSayac,
                     tarihAyari: window.tarihModu,
                     // v10.8: Sadece yapay zeka loglarında anlamlı. İptal, eksik yorum veya bulut hatası varsa "yarım".
-                    kapsamTamam: isAI ? (!isCancelled && analizEksikSayisi === 0 && !bulutHatasi) : null
+                    kapsamTamam: isAI ? (!isCancelled && analizEksikSayisi === 0 && !bulutHatasi) : null,
+                    aiOnerilenSayisi: isAI ? aiOnerilenSayisi : null // v11.0
                 });
 
                 // v10.6: Nihai log yazıldı. Drive/Sheets aşamasında hata olsa bile (satır ~8512 catch)
@@ -10259,6 +10389,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
 
                         let excelData = fetchedExcel;
                         let videoEksikSayisi = 0; // v10.8: Bu videoda yapay zekanın hiç göremediği yorum sayısı
+                        let videoOnerilenSayisi = isAI ? 0 : null; // v11.0: Yapay zekanın önerdiği yorum sayısı (yeni yorum yoksa 0)
 
                         if (isAI && rawCommentsForAI.length > 0 && !isCancelled) {
                             const isResumingThisVideoAI = bcp && bcp.stage === "bulk_ai_analysis" && bcp.currentVideoIndex === i && bcp.nestedAI;
@@ -10303,6 +10434,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             videoEksikSayisi = Number(bulkCheckpoint.nestedAI && bulkCheckpoint.nestedAI.eksikYorumSayisi) || 0;
                             bulkCheckpoint.nestedAI = null;
                             if (aiSonuc === null) { isCancelled = true; break; }
+                            videoOnerilenSayisi = aiSonuc.length; // v11.0
 
                             aiSonuc.forEach(satir => {
                                 satir["Kaynak Video ID"] = videoId;
@@ -10361,7 +10493,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             videoBaslik, finalYorumSayisi, exportFormat, islemDetayi, isAI, includeReplies, flattenReplies, minLikesFilter, sablonAdiForLog, rpdBuVideoda, tarihAraligiMetni, kanalHandleForLog,
                             selectedModelName, hamCekilenYorumAdedi: hamCekilenSayac, tarihAyari: globalTarihModu,
                             // v10.8: Aralık tam analiz edildi mi? (iptal yok + eksik yorum yok). Bulut hatası sonra eklenir.
-                            kapsamTamam: !isCancelled && videoEksikSayisi === 0
+                            kapsamTamam: !isCancelled && videoEksikSayisi === 0,
+                            aiOnerilenSayisi: videoOnerilenSayisi // v11.0
                         };
 
                         // v10.6: Rozet BURADA yazılmaz. Analiz bitmeden rozet yazarsak, işlem yarıda
@@ -10411,7 +10544,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                         folderUrl: null,
                                         hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
                                         tarihAyari: meta.tarihAyari,
-                                        kapsamTamam: meta.kapsamTamam !== false // v10.8: Hepsi incelenip reddedildi
+                                        kapsamTamam: meta.kapsamTamam !== false, // v10.8: Hepsi incelenip reddedildi
+                                        aiOnerilenSayisi: meta.aiOnerilenSayisi // v11.0
                                     });
                                 } catch (logErr) {
                                     console.warn(`[Toplu Log Kurtarma] ${vid} loglanamadı:`, logErr);
@@ -10586,7 +10720,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                                 storageUrl: aiStorageDownloadUrl, folderUrl: aiStorageFolderUrl,
                                                 hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
                                                 tarihAyari: bulkCheckpoint.globalTarihModu,
-                                                kapsamTamam: meta.kapsamTamam !== false // v10.8
+                                                kapsamTamam: meta.kapsamTamam !== false, // v10.8
+                                                aiOnerilenSayisi: meta.aiOnerilenSayisi // v11.0
                                             });
                                             // Başarıyla loglandığı için bekleyen listesinden çıkarıyoruz
                                             delete bulkCheckpoint.logMetaMap[vid];
@@ -10616,7 +10751,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                                         storageUrl: null, folderUrl: null,
                                         hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
                                         tarihAyari: bulkCheckpoint.globalTarihModu,
-                                        kapsamTamam: meta.kapsamTamam !== false // v10.8
+                                        kapsamTamam: meta.kapsamTamam !== false, // v10.8
+                                                aiOnerilenSayisi: meta.aiOnerilenSayisi // v11.0
                                     });
                                     delete bulkCheckpoint.logMetaMap[vid];
                                     bulkIlerlemeKaydet(bulkCheckpoint);
@@ -10661,7 +10797,8 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             hamCekilenYorumAdedi: meta.hamCekilenYorumAdedi,
                             tarihAyari: meta.tarihAyari,
                             // v10.8: Bulut hatası varsa veya analiz eksikse "yarım". Değilse (gerçekten 0 sonuç) "tamam".
-                            kapsamTamam: meta.isAI ? (meta.kapsamTamam !== false && !bulutHatali) : null
+                            kapsamTamam: meta.isAI ? (meta.kapsamTamam !== false && !bulutHatali) : null,
+                            aiOnerilenSayisi: meta.isAI ? meta.aiOnerilenSayisi : null // v11.0
                         });
                     }
                 }
