@@ -3,7 +3,7 @@
 </h1>
 
 <h2 align="center">
-  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v10.8)</strong>
+  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v10.9)</strong>
 </h2>
 
 <h2 align="center">
@@ -57,6 +57,14 @@ Bu aracı kullanmak için bilgisayarınıza ekstra bir yazılım (Node.js, Pytho
 
 <br>
 <hr>
+
+## 🩺 Liva AI - Güncelleme Notları (v10.9)
+
+- **Akıllı Mükerrer Log Denetimi:** "Mükerrer Logları Bul" artık bir videonun tüm loglarını seçmiyor. Sadece fazla olanları seçiyor: dolu analizin yanındaki boş loglar, tekrarlanan boş analizler ve iki kez kaydedilmiş analizler. Her videonun 1 logu korunur. Silme sadece log kaydını siler; Drive ve E-Tabloya dokunmaz. Silme planı CSV olarak indirilebilir.
+- **Çift Kayıt Hatası (Devam Et):** "Kaldığın yerden devam et" penceresi, açıldığı andaki eski kopyayla çalışıyordu. Analiz başka sekmede bittiyse aynı analiz ikinci kez kaydediliyordu. Artık güncel kayıt kontrol ediliyor.
+- **E-Tablo Çift Satır Hatası:** Yazma isteği zaman aşımına uğrayınca 3 kez tekrar gönderiliyordu; sunucu çoğu zaman ilkini zaten yazmış oluyordu. Artık tekrar göndermeden önce satırların yazılıp yazılmadığı kontrol ediliyor.
+- **E-Tablo Sessiz Kayıp:** Yazma başarısız olursa artık uyarı çıkar ve analiz "yarım" loglanır.
+- **Yorumlar Veritabanı Eksik Satır:** E-Tablodan satır silindikten sonra yeni eklenen satırların bir kısmı yerel kopyaya hiç inmiyordu. Silme kaydı görülünce artık tam yeniden indirme yapılıyor.
 
 ## 🧭 Liva AI - Güncelleme Notları (v10.8)
 

@@ -1698,8 +1698,8 @@
                                     <button onclick="adminLogFiltreleriniUygula()" style="width:auto; padding:10px 24px; background:#2980b9; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(41, 128, 185, 0.2); cursor:pointer;">🔍 Filtrele</button>
                                     <button onclick="adminLogFiltreleriniTemizle()" style="width:auto; padding:10px 24px; background:#64748b; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(100, 116, 139, 0.2); cursor:pointer;">Temizle</button>
                                     <button onclick="adminLoglariYukle()" style="width:auto; padding:10px 24px; background:#27ae60; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(39, 174, 96, 0.2); cursor:pointer;">🔄 Yenile</button>
-                                    <!-- v10.8: Aynı videoda birden fazla "En Başından" logu olan grupları bulur ve tabloda gösterir -->
-                                    <button onclick="adminMukerrerLoglariBul()" title="Aynı video için birden fazla 'En Başından' ile başlayan yapay zeka logu olan videoları bulur" style="width:auto; padding:10px 18px; background:#d97706; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(217, 119, 6, 0.2); cursor:pointer;">🔁 Mükerrer Logları Bul</button>
+                                    <!-- v10.9: Aynı videodaki FAZLA logları kurallara göre bulur (her videoya 1 log kalır) ve tabloda gösterir -->
+                                    <button onclick="adminMukerrerLoglariBul()" title="Aynı videodaki fazla (boş veya iki kez yazılmış) yapay zeka loglarını bulur. Her videonun 1 logu korunur." style="width:auto; padding:10px 18px; background:#d97706; color:white; border:none; margin:0; border-radius: 8px; font-weight: 700; box-shadow: 0 2px 4px rgba(217, 119, 6, 0.2); cursor:pointer;">🔁 Mükerrer Logları Bul</button>
                                     <span id="adminFiltreAktifSayac" style="font-size: 13px; font-weight: 700; color: #8e44ad; background: #f3e8fb; padding: 6px 12px; border-radius: 12px; border: 1px solid #e9d5ff; display: none; align-items:center;"></span>
                                 </div>
                                 <div style="display:flex; gap:10px; align-items:center; background:#fef2f2; padding:6px 12px; border-radius:8px; border: 1px solid #fca5a5;">
@@ -1708,7 +1708,9 @@
                                     </label>
                                     <button id="btnAdminTopluSil" onclick="adminTopluLogSil()" style="display:none; width:auto; padding:6px 16px; background:#ef4444; color:white; border:none; margin:0; border-radius: 6px; font-weight: 700; font-size:12px; cursor:pointer;">Seçilenleri Sil</button>
                                     <!-- v10.8: "Mükerrer Logları Bul" sonrası görünür. Bulunan tüm logları (her sayfadakini) siler. -->
-                                    <button id="btnMukerrerSil" onclick="adminMukerrerLoglariSil()" style="display:none; width:auto; padding:6px 16px; background:#991b1b; color:white; border:none; margin:0; border-radius: 6px; font-weight: 700; font-size:12px; cursor:pointer;">🗑️ Mükerrerleri Sil</button>
+                                    <!-- v10.9: Silme planını (her log + silme sebebi) CSV olarak indirir -->
+                                    <button id="btnMukerrerPlanIndir" onclick="adminMukerrerPlaniIndir()" style="display:none; width:auto; padding:6px 16px; background:#475569; color:white; border:none; margin:0; border-radius: 6px; font-weight: 700; font-size:12px; cursor:pointer;">📄 Silme Planını İndir</button>
+                                    <button id="btnMukerrerSil" onclick="adminMukerrerLoglariSil()" style="display:none; width:auto; padding:6px 16px; background:#991b1b; color:white; border:none; margin:0; border-radius: 6px; font-weight: 700; font-size:12px; cursor:pointer;">🗑️ Fazla Logları Sil</button>
                                 </div>
                             </div>
                         </div>
@@ -2886,12 +2888,25 @@
                     // v10.5: Eski "model listesi boş" uyarısı silindi. Artık topluAnaliziBaslat içindeki
                     // kapı (aiAnalizOnKosuluGarantiEt) modelleri kendisi doğrular ve kayıtlı modeli seçer.
                     modal.style.display = 'none';
-                    window.aktifBulkResumeCheckpoint = bulkCheckpoint;
+                    // v10.9: Pencere açıkken işlem başka sekmede bitmiş olabilir. Hafızadaki ESKİ kopyayla
+                    // devam etmek, analizi ikinci kez kaydediyordu (çift log + çift E-Tablo satırı).
+                    // Artık diskteki GÜNCEL kayıt okunuyor; yoksa devam edilmiyor.
+                    const guncelBulk = bulkIlerlemeOku();
+                    if (!guncelBulk || !guncelBulk.stage) {
+                        alert("Bu toplu işlem başka bir sekmede zaten tamamlanmış veya iptal edilmiş. Tekrar çalıştırılmadı.");
+                        return;
+                    }
+                    window.aktifBulkResumeCheckpoint = guncelBulk;
                     window.topluAnaliziBaslat();
                 };
 
                 btnNo.onclick = async () => {
                     if (btnNo.disabled) return;
+                    // v10.9: İşlem başka sekmede bittiyse Drive klasörünü SİLME (artık bitmiş bir analize ait)
+                    if (!bulkIlerlemeOku()) {
+                        modal.style.display = 'none';
+                        return;
+                    }
                     btnNo.disabled = true;
                     btnYes.disabled = true;
                     try {
@@ -2943,12 +2958,26 @@
                     // v10.5: Eski "model listesi boş" uyarısı silindi. yorumMotorunuCalistir içindeki
                     // kapı modelleri kendisi doğrular ve kayıtlı modeli seçer.
                     modal.style.display = 'none';
-                    window.aktifResumeCheckpoint = singleCheckpoint;
-                    window.yorumMotorunuCalistir(singleCheckpoint.videoId, null);
+                    // v10.9: ÇİFT KAYIT HATASI DÜZELTMESİ.
+                    // Eskiden pencere açıldığı andaki kopya (hafızada) kullanılıyordu. Kullanıcı aynı analizi
+                    // başka bir sekmede bitirdiyse, bu sekmede "Evet" deyince analiz İKİNCİ KEZ kaydediliyordu:
+                    // aynı tarih aralığıyla 2. log + E-Tabloya 2. kopya + Drive görsellerinin yeniden yüklenmesi.
+                    // (Denetimde 7 video bu yüzden çift kayıtlıydı. Örn: dcWf8KPXDAE)
+                    let guncelKayit = null;
+                    try { guncelKayit = JSON.parse(localStorage.getItem(singleFoundKey) || "null"); } catch (e) { guncelKayit = null; }
+                    if (!guncelKayit || !guncelKayit.stage) {
+                        alert("Bu analiz başka bir sekmede zaten tamamlanmış veya iptal edilmiş. Tekrar kaydedilmedi.");
+                        return;
+                    }
+                    window.aktifResumeCheckpoint = guncelKayit;
+                    window.yorumMotorunuCalistir(guncelKayit.videoId, null);
                 };
 
                 document.getElementById('btn-resume-no').onclick = async () => {
                     modal.style.display = 'none';
+                    // v10.9: Kayıt artık yoksa analiz başka sekmede bitmiştir. Drive klasörünü SİLME
+                    // (eskiden burada tamamlanmış bir analizin Drive klasörü silinebiliyordu).
+                    if (!localStorage.getItem(singleFoundKey)) return;
                     if (singleCheckpoint.stage === "screenshot_generation") {
                         await versiyonKlasorunuTemizle(singleCheckpoint.videoId, singleCheckpoint.tarihAraligiMetni);
                     }
@@ -5136,8 +5165,7 @@
         window.adminLogFiltreleriniUygula = () => {
             // v10.8: Normal filtreye dönülünce "mükerrer" seçimi iptal olur (yanlış listeyi silmeyi önler)
             mukerrerHedefLogIdleri = [];
-            const mukerrerSilBtn = document.getElementById('btnMukerrerSil');
-            if (mukerrerSilBtn) mukerrerSilBtn.style.display = 'none';
+            ['btnMukerrerSil', 'btnMukerrerPlanIndir'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
 
             const baslangic = document.getElementById('adminFiltreBaslangic').value;
             const bitis = document.getElementById('adminFiltreBitis').value;
@@ -6629,7 +6657,11 @@
         // =========================================================================
         // Tablodan Nokta Atışı Log ve Bulut Verisi Silme (Hızlı Sil)
         // =========================================================================
-        window.adminHizliLogSil = async (docId, videoId, tarihAraligi, isAI, logEkip, logIslemYapan, tarihAyari, islemAciklamasi, klasorLinki, sessiz = false) => {
+        // v10.9: "bulutuAtla" eklendi. true ise SADECE log kaydı silinir (rozet yine güncellenir);
+        // Drive klasörüne ve E-Tablo satırlarına dokunulmaz.
+        // Neden gerekli? Aynı analiz iki kez loglanmışsa iki log AYNI tarih aralığını ve AYNI Drive
+        // klasörünü paylaşır. Fazla logu normal yolla silmek, korunan logun verisini de silerdi.
+        window.adminHizliLogSil = async (docId, videoId, tarihAraligi, isAI, logEkip, logIslemYapan, tarihAyari, islemAciklamasi, klasorLinki, sessiz = false, bulutuAtla = false) => {
             if (!sessiz) {
                 if (!(await window.adminKritikSifreDogrula())) return;
                 let uyariMesaji = isAI && tarihAyari === 'otomatik' && islemAciklamasi === 'AI Analizi Yapıldı'
@@ -6719,7 +6751,7 @@
                 }
 
                 // Sadece AI analizlerinde ve geçerli video ID'lerinde bulut temizliği denenir
-                if (isAI && videoId && videoId !== 'undefined' && videoId !== '-') {
+                if (!bulutuAtla && isAI && videoId && videoId !== 'undefined' && videoId !== '-') {
                     // Koşul 1: Google Sheets'ten silinmesi için gerekli katı kurallar
                     const sheetsSilinecek = (tarihAyari === 'otomatik' && logEkip === 'Sözler Köşkü' && islemAciklamasi === 'AI Analizi Yapıldı');
                     // Koşul 2: Google Drive'dan versiyon klasörünün silinmesi için gerekli kural
@@ -6839,21 +6871,29 @@
         };
 
         // =========================================================================
-        // v10.8: MÜKERRER "EN BAŞINDAN" LOG TEMİZLEYİCİ
-        // Görev: Aynı videoda (aynı ekip içinde) birden fazla "En Başından" logu varsa,
-        // o videonun TÜM Akıllı Otomatik yapay zeka loglarını bulur (düzgün olanlar dahil).
-        // Silme, mevcut adminHizliLogSil ile yapılır. Yani her log için:
-        //   - Firestore log kaydı silinir,
-        //   - Drive versiyon klasörü silinir (klasör linki varsa),
-        //   - E-Tablo satırları silinir (Sözler Köşkü + "AI Analizi Yapıldı" ise),
-        //   - Video rozeti yeniden hesaplanır (hiç log kalmazsa rozet silinir).
-        // Sonuç: Video "hiç analiz edilmemiş" gibi olur; bir sonraki analiz temiz "En Başından" başlar.
-        // Gruplama neden ekip bazlı? Çünkü "kaldığı yer" hesabı da ekip bazlı yapılır
-        // (bkz. sonOtomatikAnaliziBul). Farklı ekiplerin ilk analizi "En Başından" olması normaldir.
+        // v10.9: AKILLI MÜKERRER LOG DENETİMİ
+        // 01.12.2026 veri denetiminin sonucuna göre yazıldı. Eski sürüm (v10.8) bir videonun
+        // TÜM loglarını seçiyordu; değerli analizler de siliniyordu. Artık her logu tek tek
+        // değerlendirip SADECE fazla olanları seçiyor. Her video için 1 log kesin kalıyor.
+        //
+        // KURALLAR (aynı video + aynı ekip içinde, sadece Yapay Zeka + Akıllı Otomatik loglar):
+        //   A) "Sonuç Yok" logu, aynı aralığı kapsayan bir "AI Analizi Yapıldı" logu varsa → SİL
+        //      (Örnek umk_KTSXVKY: 0 yorumlu boş log silinir, 230 yorumlu log kalır.)
+        //   B) Sadece "Sonuç Yok" logları varsa → en YENİ olan kalır, eskiler SİLİNİR
+        //   C) "AI Analizi Yapıldı" logları birebir AYNI tarih aralığına sahipse (aynı analiz iki kez
+        //      kaydedilmiş) → en YENİ kalır, eskiler SİLİNİR
+        //      (Örnek dcWf8KPXDAE: iki log aynı, biri silinir.)
+        //   D) Farklı aralıklı birden fazla "En Başından" + "Yapıldı" logu → otomatik SİLİNMEZ, "Elle Bak" listesi
+        //
+        // SİLME ŞEKLİ: Sadece log kaydı silinir (bulutuAtla = true). Drive ve E-Tablo'ya DOKUNULMAZ.
+        // Sebep: Silinen logların kendine ait bulut verisi yok ya da korunan logla PAYLAŞIYOR.
+        // E-Tablodaki tekrar eden satırlar ayrı bir Apps Script betiğiyle temizlenir.
         // =========================================================================
         // (mukerrerHedefLogIdleri değişkeni yukarıda, sonYuklenenLoglar'ın yanında tanımlı)
+        let mukerrerPlan = [];      // [{ log, sebep }] — "Planı İndir" için
+        let mukerrerElleBak = [];   // Kural D: otomatik silinmeyen, insan gözü isteyen gruplar
 
-        // Bir logun grup anahtarı: video + (ekip, yoksa kişi)
+        // Bir logun grup anahtarı: video + (ekip, yoksa kişi). "Kaldığı yer" hesabıyla aynı ayrım.
         function mukerrerGrupAnahtari(l) {
             const ekip = String(l.ekip || "").trim();
             const sahip = ekip ? `ekip:${ekip}` : `kisi:${String(l.kullanici || "").trim().toLowerCase()}`;
@@ -6861,22 +6901,80 @@
         }
 
         // Sadece "kaldığı yer" zincirine giren loglar: yapay zeka + Akıllı Otomatik
-        // (Yapay zekasız indirmeler tasarım gereği hep "En Başından" yazar; onlar hata değildir, dokunulmaz.)
         function mukerrerZincirLoguMu(l) {
             const vid = String(l.video_id || "").trim();
             return l.yapay_zeka_kullanildi === true && l.tarih_ayari === 'otomatik' && vid !== "" && vid !== "-";
         }
 
+        // Yardımcılar
+        const mkAralik = (l) => String(l.yorumlarin_tarih_araligi || "").trim();
+        const mkEnBasindanMi = (l) => mkAralik(l).startsWith("En Başından");
+        const mkYapildiMi = (l) => l.detay === "AI Analizi Yapıldı";
+        const mkSonucYokMu = (l) => l.detay === "AI Analizi (Sonuç Yok)";
+        // Log yazılma zamanı (sunucu saati önce, yoksa kayıt zamanı). Sıralama için.
+        const mkZaman = (l) => Number(l._sunucuMs) || Date.parse(l.zaman_damgasi || "") || 0;
+        // Aralığın BİTİŞ tarihini "YYYYAAGGSSDD" metnine çevirir (karşılaştırma için; saat dilimi gerekmez)
+        const mkBitis = (l) => {
+            const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})\s*$/.exec(mkAralik(l));
+            return m ? `${m[3]}${m[2]}${m[1]}${m[4]}${m[5]}` : "";
+        };
+
+        // Bir grubun loglarını değerlendirir. Dönüş: { sil: [{log, sebep}], elleBak: bool }
+        function mukerrerGrubuDegerlendir(grup) {
+            const sil = new Map(); // firebase_doc_id -> sebep
+            const yapildilar = grup.filter(mkYapildiMi);
+            const sonucYoklar = grup.filter(mkSonucYokMu);
+
+            // KURAL C: Aynı aralıklı "Yapıldı" logları → en yenisi kalır
+            const araligaGore = new Map();
+            yapildilar.forEach(l => {
+                const a = mkAralik(l);
+                if (!araligaGore.has(a)) araligaGore.set(a, []);
+                araligaGore.get(a).push(l);
+            });
+            araligaGore.forEach(liste => {
+                if (liste.length < 2) return;
+                const sirali = [...liste].sort((a, b) => mkZaman(a) - mkZaman(b));
+                sirali.slice(0, -1).forEach(l => sil.set(l.firebase_doc_id, "C) Aynı analiz birden fazla kez loglanmış (en yenisi korunuyor)"));
+            });
+
+            const kalanYapildilar = yapildilar.filter(l => !sil.has(l.firebase_doc_id));
+            const kalanYapildiEnBasindan = kalanYapildilar.filter(mkEnBasindanMi);
+            const kalanAraliklar = new Set(kalanYapildilar.map(mkAralik));
+
+            // KURAL A: "Sonuç Yok" logu, bir "Yapıldı" logu tarafından kapsanıyorsa → sil
+            sonucYoklar.forEach(s => {
+                const ayniAralik = kalanAraliklar.has(mkAralik(s));
+                const kapsaniyor = mkEnBasindanMi(s) && kalanYapildiEnBasindan.some(y => mkBitis(y) >= mkBitis(s));
+                if (ayniAralik || kapsaniyor) sil.set(s.firebase_doc_id, "A) Boş (Sonuç Yok) log; aynı aralığı kapsayan dolu analiz var");
+            });
+
+            // KURAL B: Hiç "En Başından + Yapıldı" yoksa, "En Başından + Sonuç Yok" loglarından en yenisi kalır
+            if (kalanYapildiEnBasindan.length === 0) {
+                const bosEnBasindan = sonucYoklar
+                    .filter(s => mkEnBasindanMi(s) && !sil.has(s.firebase_doc_id))
+                    .sort((a, b) => mkZaman(a) - mkZaman(b));
+                bosEnBasindan.slice(0, -1).forEach(s => sil.set(s.firebase_doc_id, "B) Tekrarlanan boş (Sonuç Yok) analiz (en yenisi korunuyor)"));
+            }
+
+            // KURAL D: Farklı aralıklı birden fazla "En Başından + Yapıldı" → insan bakmalı
+            const elleBak = new Set(kalanYapildiEnBasindan.map(mkAralik)).size > 1;
+
+            return {
+                sil: grup.filter(l => sil.has(l.firebase_doc_id)).map(l => ({ log: l, sebep: sil.get(l.firebase_doc_id) })),
+                elleBak
+            };
+        }
+
         window.adminMukerrerLoglariBul = async () => {
             if (currentUserRole !== 'yonetici') return alert("Bu işlem sadece yöneticiler içindir.");
-            if (!logSenkronAktifMi()) return alert("Önce logları senkronize edin ('Logları Senkronize Et' butonu). Arama, tarayıcıdaki log kopyası üzerinden yapılır.");
+            if (!logSenkronAktifMi()) return alert("Önce logları senkronize edin ('Logları Senkronize Et' butonu).");
             if (logSenkronCalisiyorMu) return alert("Loglar şu an indiriliyor. Bitmesini bekleyip tekrar deneyin.");
 
-            // En güncel logları al (sadece yeni logları çeker, ucuzdur)
-            await window.adminLoglariYukle();
+            await window.adminLoglariYukle(); // En güncel logları al
             if (logSenkronCalisiyorMu) return alert("Loglar hâlâ indiriliyor. Bitmesini bekleyip tekrar deneyin.");
 
-            // 1) Logları video + ekip bazında grupla
+            // 1) Video + ekip bazında grupla
             const gruplar = new Map();
             (sonYuklenenLoglar || []).forEach(l => {
                 if (!mukerrerZincirLoguMu(l)) return;
@@ -6885,42 +6983,86 @@
                 gruplar.get(anahtar).push(l);
             });
 
-            // 2) İçinde 2 veya daha fazla "En Başından" logu olan gruplar mükerrerdir
-            const enBasindanMi = (l) => String(l.yorumlarin_tarih_araligi || "").trim().startsWith("En Başından");
-            const hedefGruplar = [...gruplar.values()].filter(g => g.filter(enBasindanMi).length >= 2);
+            // 2) Her grubu kurallara göre değerlendir
+            mukerrerPlan = [];
+            mukerrerElleBak = [];
+            gruplar.forEach((grup, anahtar) => {
+                if (grup.length < 2) return; // Tek loglu video: dokunulacak bir şey yok
+                const sonuc = mukerrerGrubuDegerlendir(grup);
+                mukerrerPlan.push(...sonuc.sil);
+                if (sonuc.elleBak) mukerrerElleBak.push({ anahtar, grup });
+            });
+
+            // Güvenlik: Hiçbir grupta TÜM loglar silinmemeli (her videoya en az 1 log kalır)
+            const silinecekIdler = new Set(mukerrerPlan.map(p => p.log.firebase_doc_id));
+            for (const grup of gruplar.values()) {
+                if (grup.length > 0 && grup.every(l => silinecekIdler.has(l.firebase_doc_id))) {
+                    mukerrerPlan = [];
+                    return alert("Güvenlik durdurması: Bir videonun tüm logları silinecekti. İşlem iptal edildi. Lütfen bu durumu bildirin.");
+                }
+            }
 
             const silBtn = document.getElementById('btnMukerrerSil');
-            if (hedefGruplar.length === 0) {
+            const planBtn = document.getElementById('btnMukerrerPlanIndir');
+            if (mukerrerPlan.length === 0) {
                 mukerrerHedefLogIdleri = [];
                 if (silBtn) silBtn.style.display = 'none';
-                return alert("Mükerrer 'En Başından' logu olan video bulunamadı. 👍");
+                if (planBtn) planBtn.style.display = 'none';
+                return alert("Silinmesi gereken fazla log bulunamadı. 👍" + (mukerrerElleBak.length ? `\n\n${mukerrerElleBak.length} video elle incelenmeli (konsola bakın).` : ""));
             }
 
-            // 3) Tabloda göster: video bazında, eskiden yeniye sıralı (incelemesi kolay olsun)
-            const hedefLoglar = hedefGruplar
-                .map(g => [...g].sort((a, b) => String(a.zaman_damgasi || "").localeCompare(String(b.zaman_damgasi || ""))))
-                .flat();
-            mukerrerHedefLogIdleri = hedefLoglar.map(l => l.firebase_doc_id).filter(Boolean);
-            adminLogTablosunuCiz(hedefLoglar);
+            // 3) Tabloda SADECE silinecekleri göster (video bazında, eskiden yeniye)
+            const silinecekLoglar = mukerrerPlan
+                .map(p => p.log)
+                .sort((a, b) => String(a.video_id).localeCompare(String(b.video_id)) || (mkZaman(a) - mkZaman(b)));
+            mukerrerHedefLogIdleri = silinecekLoglar.map(l => l.firebase_doc_id).filter(Boolean);
+            adminLogTablosunuCiz(silinecekLoglar);
 
-            const bulutVerisiOlanlar = hedefLoglar.filter(l =>
-                String(l.klasor_linki || "").startsWith('http') ||
-                (String(l.ekip || "").trim() === 'Sözler Köşkü' && l.detay === 'AI Analizi Yapıldı')
-            ).length;
+            const sebepSayilari = {};
+            mukerrerPlan.forEach(p => { const k = p.sebep.slice(0, 1); sebepSayilari[k] = (sebepSayilari[k] || 0) + 1; });
+            const etkilenenVideo = new Set(mukerrerPlan.map(p => mukerrerGrupAnahtari(p.log))).size;
+
+            if (mukerrerElleBak.length) {
+                console.warn(`[Mükerrer Denetim] ${mukerrerElleBak.length} video elle incelenmeli (farklı aralıklı birden fazla 'En Başından' dolu analiz):`);
+                console.table(mukerrerElleBak.flatMap(g => g.grup.map(l => ({ video: l.video_id, aralik: mkAralik(l), detay: l.detay, yorum: l.indirilen_yorum_sayisi }))));
+            }
 
             const durum = document.getElementById('adminLogDurum');
-            if (durum) durum.innerText = `🔁 Mükerrer tarama: ${hedefGruplar.length} video, ${hedefLoglar.length} log bulundu (${bulutVerisiOlanlar} tanesinin Drive/E-Tablo verisi var). Tabloyu kontrol edin, sonra sağdaki "🗑️ Mükerrerleri Sil" butonuna basın.`;
+            if (durum) durum.innerText =
+                `🔁 ${etkilenenVideo} videoda ${mukerrerPlan.length} FAZLA log bulundu ` +
+                `(A: ${sebepSayilari.A || 0} boş log dolu analizin yanında, B: ${sebepSayilari.B || 0} tekrarlanan boş analiz, C: ${sebepSayilari.C || 0} iki kez loglanmış analiz). ` +
+                `Her videonun 1 logu korunuyor. Sadece LOG silinir; Drive ve E-Tabloya dokunulmaz.` +
+                (mukerrerElleBak.length ? ` ⚠️ ${mukerrerElleBak.length} video elle incelenmeli (F12 konsol).` : "");
             if (silBtn) {
                 silBtn.style.display = 'inline-block';
-                silBtn.innerText = `🗑️ Mükerrerleri Sil (${hedefLoglar.length})`;
+                silBtn.innerText = `🗑️ Fazla Logları Sil (${mukerrerPlan.length})`;
             }
+            if (planBtn) planBtn.style.display = 'inline-block';
+        };
+
+        // Silme planını CSV olarak indirir (Excel ile açılır). Silmeden önce kontrol etmek için.
+        window.adminMukerrerPlaniIndir = () => {
+            if (!mukerrerPlan.length) return alert("Önce '🔁 Mükerrer Logları Bul' butonuna basın.");
+            const hucre = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const satirlar = [["Video ID", "Video Başlığı", "İşlem", "Analiz Tarih Aralığı", "Onaylanan Yorum", "RPD", "Kullanıcı", "Log Tarihi", "Silme Sebebi", "Log ID"].map(hucre).join(";")];
+            mukerrerPlan.forEach(({ log: l, sebep }) => {
+                satirlar.push([l.video_id, l.video_baslik, l.detay, mkAralik(l), l.indirilen_yorum_sayisi, l.harcanan_rpd, l.islem_yapan_isim, l.tarih_saat, sebep, l.firebase_doc_id].map(hucre).join(";"));
+            });
+            const blob = new Blob(["﻿" + satirlar.join("\r\n")], { type: "text/csv;charset=utf-8" }); // ﻿: Excel Türkçe karakterleri doğru göstersin
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `liva_silme_plani_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         };
 
         window.adminMukerrerLoglariSil = async () => {
             if (currentUserRole !== 'yonetici') return alert("Bu işlem sadece yöneticiler içindir.");
             if (!mukerrerHedefLogIdleri.length) return alert("Önce '🔁 Mükerrer Logları Bul' butonuna basın.");
 
-            // Bul ile Sil arasında log silinmiş olabilir: sadece hâlâ var olanları al
+            // Bul ile Sil arasında değişen olmuş olabilir: sadece hâlâ var olanları al
             const hedefler = mukerrerHedefLogIdleri
                 .map(id => (sonYuklenenLoglar || []).find(x => x.firebase_doc_id === id))
                 .filter(Boolean);
@@ -6928,10 +7070,11 @@
 
             const videoSayisi = new Set(hedefler.map(mukerrerGrupAnahtari)).size;
             const onayMetni =
-                `${videoSayisi} videoya ait ${hedefler.length} log KALICI olarak silinecek.\n\n` +
-                `• Bu videoların Drive klasörleri ve E-Tablo satırları da silinecek.\n` +
-                `• Videolar "hiç analiz edilmemiş" duruma döner; tekrar analiz etmeniz gerekir.\n` +
-                `• Bu işlem GERİ ALINAMAZ. Önce "Tam Sistem Yedeği" almanız önerilir.\n\n` +
+                `${videoSayisi} videoya ait ${hedefler.length} FAZLA log silinecek.\n\n` +
+                `• Her videonun en değerli 1 logu KORUNUR.\n` +
+                `• Sadece log kaydı silinir. Drive klasörlerine ve E-Tablo satırlarına DOKUNULMAZ.\n` +
+                `• Video rozetleri kalan loglara göre yeniden hesaplanır.\n` +
+                `• Log silme geri alınamaz (JSON yedeğinden geri yüklenebilir).\n\n` +
                 `Devam edilsin mi?`;
             if (!confirm(onayMetni)) return;
             if (!(await window.adminKritikSifreDogrula())) return;
@@ -6944,22 +7087,16 @@
             const hatalar = [];
 
             try {
-                // Sırayla sil (Apps Script aynı anda gelen isteklerde kilitlenebilir)
                 for (let i = 0; i < hedefler.length; i++) {
                     const k = hedefler[i];
-                    if (durum) durum.innerText = `🗑️ Mükerrer loglar siliniyor... (${i + 1}/${hedefler.length}) — Sayfayı kapatmayın.`;
+                    if (durum) durum.innerText = `🗑️ Fazla loglar siliniyor... (${i + 1}/${hedefler.length}) — Sayfayı kapatmayın.`;
                     try {
                         await window.adminHizliLogSil(
-                            k.firebase_doc_id,
-                            k.video_id,
-                            k.yorumlarin_tarih_araligi || "Belirtilmedi",
-                            Boolean(k.yapay_zeka_kullanildi),
-                            k.ekip || "",
-                            k.islem_yapan_isim || "",
-                            k.tarih_ayari || "",
-                            k.detay || "",
-                            k.klasor_linki || "",
-                            true // Sessiz mod: her kayıt için ayrı uyarı çıkmasın
+                            k.firebase_doc_id, k.video_id, mkAralik(k) || "Belirtilmedi",
+                            Boolean(k.yapay_zeka_kullanildi), k.ekip || "", k.islem_yapan_isim || "",
+                            k.tarih_ayari || "", k.detay || "", k.klasor_linki || "",
+                            true, // sessiz: her kayıt için ayrı uyarı çıkmasın
+                            true  // bulutuAtla: Drive ve E-Tabloya DOKUNMA (bkz. üstteki açıklama)
                         );
                         basarili++;
                     } catch (hata) {
@@ -6970,16 +7107,16 @@
             } finally {
                 setAdminPanelLock(false);
                 mukerrerHedefLogIdleri = [];
-                const silBtn = document.getElementById('btnMukerrerSil');
-                if (silBtn) silBtn.style.display = 'none';
+                mukerrerPlan = [];
+                ['btnMukerrerSil', 'btnMukerrerPlanIndir'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
                 await window.adminLoglariYukle();
                 if (typeof adminLogFiltreleriniUygula === "function") adminLogFiltreleriniUygula();
             }
 
-            let sonucMetni = `${basarili} / ${hedefler.length} log silindi.`;
+            let sonucMetni = `${basarili} / ${hedefler.length} fazla log silindi.`;
             if (hatalar.length) sonucMetni += `\n\nSilinemeyenler (${hatalar.length}):\n` + hatalar.slice(0, 10).join("\n") + (hatalar.length > 10 ? "\n..." : "");
             if (window.__rozetSilmeHatalari && window.__rozetSilmeHatalari.length) sonucMetni += `\n\n⚠️ Bazı rozetler güncellenemedi. Ayrıntı: konsol (F12).`;
-            sonucMetni += `\n\nNot: Diğer tarayıcılarda "Baştan Yükle" yapılması önerilir.`;
+            sonucMetni += `\n\nNot: Diğer tarayıcılarda log panelinde "Baştan Yükle" yapılması önerilir.`;
             alert(sonucMetni);
         };
 
@@ -8749,7 +8886,12 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
 
                             // Phase 2.3: Sheets Batch Write (Awaited per constraint)
                             progressText.innerText = "Veriler Google Sheets'e işleniyor...";
-                            await arkaPlandaSheetsPush(excelData, videoId, videoTitle, aiStorageDownloadUrl, tarihAraligiMetni, aiStorageFolderUrl, masterLogTarihi);
+                            // v10.9: Sonuç artık kontrol ediliyor. Yazılamazsa analiz "yarım" loglanır.
+                            const etabloSonuc = await arkaPlandaSheetsPush(excelData, videoId, videoTitle, aiStorageDownloadUrl, tarihAraligiMetni, aiStorageFolderUrl, masterLogTarihi);
+                            if (!etabloSonuc.basarili) {
+                                bulutHatasi = true;
+                                alert(`⚠️ Onaylanan yorumlar E-Tabloya yazılamadı.\n\n${etabloSonuc.mesaj}\n\nExcel dosyası bilgisayarınıza inecek. Analiz "yarım" loglanacak; bir sonraki analiz bu aralığı tekrar kapsayacak.`);
+                            }
 
                             ilerlemeSil(videoId); // ADIM 3: Phase 2 (Bulut aktarımı) %100 başarıyla tamamlandı, yarım kalan iş kaydını sil.
                             aktifCommitVideoId = null;
@@ -10424,10 +10566,18 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
 
                                         // Phase 2.3: Sheet Write
                                         progressText.innerText = `[Toplu] ${videoTitle} verileri Google Sheets'e işleniyor...`;
-                                        await arkaPlandaSheetsPush(videoExcelData, vid, videoTitle, aiStorageDownloadUrl, versiyonKlasoru, aiStorageFolderUrl, masterLogTarihi, bulkCheckpoint.globalTarihModu);
+                                        // v10.9: Sonuç kontrol ediliyor. Yazılamazsa bu videonun logu "yarım" olur.
+                                        const etabloSonuc = await arkaPlandaSheetsPush(videoExcelData, vid, videoTitle, aiStorageDownloadUrl, versiyonKlasoru, aiStorageFolderUrl, masterLogTarihi, bulkCheckpoint.globalTarihModu);
 
                                         // Phase 2.4: Log & UI Update
                                         const meta = bulkCheckpoint.logMetaMap ? bulkCheckpoint.logMetaMap[vid] : null;
+                                        if (meta && !etabloSonuc.basarili) {
+                                            meta.kapsamTamam = false;
+                                            console.error(`[Toplu] ${vid} E-Tabloya yazılamadı: ${etabloSonuc.mesaj}`);
+                                            window.__etabloYazimHatalari = window.__etabloYazimHatalari || [];
+                                            window.__etabloYazimHatalari.push({ videoId: vid, baslik: videoTitle, mesaj: etabloSonuc.mesaj });
+                                            alert(`⚠️ [${videoTitle}] onaylanan yorumları E-Tabloya yazılamadı.\n\n${etabloSonuc.mesaj}\n\nBu video "yarım" loglanacak; sonraki analiz bu aralığı tekrar kapsayacak. Diğer videolarla devam ediliyor.`);
+                                        }
                                         if (meta) {
                                             await islemLogla(vid, meta.videoBaslik, videoExcelData.length, meta.exportFormat, meta.islemDetayi, {
                                                 isAI: meta.isAI, includeReplies: meta.includeReplies, flattenReplies: meta.flattenReplies, minLikesFilter: meta.minLikesFilter,
@@ -10495,7 +10645,7 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                         const bulutHatali = Boolean(bulkCheckpoint.bulutHataliVideolar && bulkCheckpoint.bulutHataliVideolar[vid]) || (meta.isAI && onaylananlar.length > 0);
                         const logYorumSayisi = (meta.isAI && onaylananlar.length > 0) ? onaylananlar.length : meta.finalYorumSayisi;
 
-                        // v10.9: İncelemeden hiç yorum geçmediyse (0 yorum) etiket "Sonuç Yok" olmalı.
+                        // v10.8: İncelemeden hiç yorum geçmediyse (0 yorum) etiket "Sonuç Yok" olmalı.
                         // Eskiden işlem başında hazırlanan "AI Analizi Yapıldı" etiketi 0 yorumla yazılıyordu.
                         // (Rozet yorum sayısına baktığı için rozet etkilenmez; sadece log etiketi düzelir.)
                         const dogruDetay = (meta.isAI && Number(logYorumSayisi) === 0 && meta.islemDetayi === "AI Analizi Yapıldı")
@@ -11456,46 +11606,156 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
         // =========================================================================
         // YENİ ÖZELLİK 3: Arka Planda Google Sheets API Entegrasyonu
         // =========================================================================
+        // =========================================================================
+        // v10.9: DOĞRULAMALI E-TABLO YAZIMI
+        // Eski hata 1 (ÇİFT SATIR): Yazma isteği zaman aşımına uğrayınca otomatik olarak 3 kez
+        //   tekrar deneniyordu. Ama sunucu ilk isteği çoğu zaman ZATEN yazmış oluyordu.
+        //   Sonuç: Aynı yorumlar 20-40 saniye arayla 2-3 kez E-Tabloya düşüyordu.
+        //   (Denetimde 29 video bu yüzden çift/üç kopyaydı. Örn: VYNDa7dYhdo, 33 yorum x2)
+        // Eski hata 2 (SESSİZ KAYIP): İstek "ateşle-unut" şeklindeydi. Yazma başarısız olsa da
+        //   kimse fark etmiyor, log "başarılı" yazılıyordu.
+        // Yeni akış:
+        //   1) Yazmadan önce tablonun son satırını öğren.
+        //   2) TEK istek gönder (otomatik tekrar yok).
+        //   3) Hata olursa: tablonun sonuna bak, bu videonun bu aralıktaki satırları yazılmış mı?
+        //        - Hepsi yazılmış  → başarılı say (tekrar GÖNDERME, çift satır olmaz)
+        //        - Hiç yazılmamış  → tekrar dene (en fazla 3 kez)
+        //        - Bir kısmı yazılmış → dur, hata bildir (tekrar göndermek çift satır yapar)
+        // Dönüş: { basarili, atlandi, mesaj }
+        // =========================================================================
+        const ETABLO_SAYFA_ADI = "YORUMLAR VERİTABANI";
+
+        // Tablonun son satır numarasını öğrenir. Hata olursa null döner.
+        async function etabloSonSatirAl(endpointUrl) {
+            try {
+                const y = await guvenliFetch(endpointUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: "get_last_row", sheetName: ETABLO_SAYFA_ADI })
+                }, 2, false);
+                return (y && y.success && Number.isFinite(Number(y.lastRow))) ? Number(y.lastRow) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // "baslangicSatiri"ndan tablonun sonuna kadar, bu video + bu tarih aralığına ait kaç satır var?
+        async function etabloSatirSay(endpointUrl, baslangicSatiri, videoId, tarihAraligi) {
+            let sayi = 0;
+            let satir = Math.max(2, baslangicSatiri); // 1. satır başlıktır
+            let devam = true;
+            let guvenlik = 0; // Sonsuz döngü koruması
+            while (devam && guvenlik++ < 50) {
+                const paket = await guvenliFetch(endpointUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: "read_database_sheet_chunk", sheetName: ETABLO_SAYFA_ADI, startRow: satir, chunkSize: 1000 })
+                }, 2, false);
+                if (!paket || !paket.success) throw new Error((paket && paket.error) || "E-Tablo okunamadı.");
+                (paket.data || []).forEach(r => {
+                    if (String(r["Video Linki"] || "").includes(videoId) && String(r["Yorum Analizi Tarih Aralığı"] || "").trim() === String(tarihAraligi || "").trim()) sayi++;
+                });
+                devam = Boolean(paket.hasMore);
+                satir = paket.nextStartRow;
+            }
+            return sayi;
+        }
+
         async function arkaPlandaSheetsPush(temizVeriSeti, videoId, videoTitle, fileUrl, tarihAraligi, folderUrl, masterTarih, tarihAyari = null) {
             // Manuel moddaysa veya Sözler Köşkü ekibi değilse E-Tablo senkronizasyonunu atla
             const aktifTarihAyari = tarihAyari || window.tarihModu;
-            if (currentUserEkip !== "Sözler Köşkü" || temizVeriSeti.length === 0 || aktifTarihAyari === "manuel") return;
+            if (currentUserEkip !== "Sözler Köşkü" || temizVeriSeti.length === 0 || aktifTarihAyari === "manuel") {
+                return { basarili: true, atlandi: true, mesaj: "" };
+            }
 
+            let endpointUrl;
             try {
                 // Güvenlik: Endpoint veya Sheet ID'yi hardcode etmiyoruz.
-                const sheetConfigRef = doc(db, "sistem_ayarlari", "google_sheets");
-                const sheetConfigSnap = await getDoc(sheetConfigRef);
+                const sheetConfigSnap = await getDoc(doc(db, "sistem_ayarlari", "google_sheets"));
+                if (!sheetConfigSnap.exists() || !sheetConfigSnap.data().web_app_url) {
+                    return { basarili: false, atlandi: false, mesaj: "E-Tablo yapılandırması (sistem_ayarlari/google_sheets) bulunamadı." };
+                }
+                endpointUrl = sheetConfigSnap.data().web_app_url;
+            } catch (e) {
+                return { basarili: false, atlandi: false, mesaj: "E-Tablo yapılandırması okunamadı: " + e.message };
+            }
 
-                if (!sheetConfigSnap.exists()) {
-                    console.warn("Sheets Push İptal: sistem_ayarlari/google_sheets yapılandırması bulunamadı.");
-                    return;
+            const beklenen = temizVeriSeti.length;
+            const govde = JSON.stringify({
+                action: "append_data",
+                veri: temizVeriSeti,
+                ekleyen: currentUserAdSoyad,
+                tarih: masterTarih,
+                videoId: videoId,
+                videoTitle: videoTitle,
+                fileUrl: fileUrl,
+                tarihAraligi: tarihAraligi,
+                folderUrl: folderUrl
+            });
+
+            // 1) Yazmadan önceki durum. Başka biri araya satır silebilir diye 300 satır geriden sayıyoruz.
+            const sonSatir = await etabloSonSatirAl(endpointUrl);
+            const kontrolBaslangici = sonSatir !== null ? Math.max(2, sonSatir - 300) : null;
+            let oncekiSayi = 0;
+            if (kontrolBaslangici !== null) {
+                try { oncekiSayi = await etabloSatirSay(endpointUrl, kontrolBaslangici, videoId, tarihAraligi); }
+                catch (e) { console.warn("[E-Tablo] Ön sayım yapılamadı:", e); }
+            }
+
+            let sonHata = "";
+            for (let deneme = 1; deneme <= 3; deneme++) {
+                try {
+                    // 2) TEK istek. guvenliFetch'in kendi otomatik tekrarı KAPALI (1 deneme).
+                    // 4. parametre false: kullanıcı başka bir işlemi iptal etse bile bu yazım yarıda kesilmez.
+                    const yanit = await guvenliFetch(endpointUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: govde
+                    }, 1, false);
+                    if (yanit && yanit.success) {
+                        console.log(`[E-Tablo] ${videoId}: ${beklenen} satır yazıldı (deneme ${deneme}).`);
+                        return { basarili: true, atlandi: false, mesaj: "" };
+                    }
+                    sonHata = (yanit && yanit.error) || "Sunucu 'başarılı' demedi.";
+                } catch (e) {
+                    sonHata = e.message || String(e);
                 }
 
-                const endpointUrl = sheetConfigSnap.data().web_app_url;
-
-                // Kullanıcı arayüzünü kilitlememek için asenkron (await'siz veya arka planda Promise) ateşle bırak.
-                // Mimari Düzeltme: 4. parametre (iptalEdilebilir) 'false' yapılarak, kullanıcı arayüzdeki 
-                // bir sonraki analizi iptal etse bile bu arka plan kayıt görevinin güvenle tamamlanması garanti altına alındı.
-                guvenliFetch(endpointUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        action: "append_data",
-                        veri: temizVeriSeti,
-                        ekleyen: currentUserAdSoyad,
-                        tarih: masterTarih,
-                        videoId: videoId,
-                        videoTitle: videoTitle,
-                        fileUrl: fileUrl,
-                        tarihAraligi: tarihAraligi,
-                        folderUrl: folderUrl
-                    })
-                }, 3, false).catch(err => console.error("Arka plan Google Sheets aktarımında ağ hatası:", err));
-
-                console.log("Arka plan Google Sheets aktarımı Sözler Köşkü ekibi için tetiklendi.");
-            } catch (e) {
-                console.error("Google Sheets Push yapılandırma hatası:", e);
+                // 3) Hata oldu. Gerçekten yazılmadı mı, yoksa sadece cevap mı gelmedi? Kontrol et.
+                console.warn(`[E-Tablo] ${videoId}: yazım hatası (deneme ${deneme}): ${sonHata}. Tabloda kontrol ediliyor...`);
+                if (kontrolBaslangici === null) {
+                    // Önceki durum bilinmiyor: tekrar göndermek çift satır yapabilir. Dur.
+                    return { basarili: false, atlandi: false, mesaj: `E-Tablo yazımı doğrulanamadı: ${sonHata}` };
+                }
+                // Sunucu ilk isteği hâlâ işliyor olabilir (denetimde 20-40 sn sürdüğü görüldü).
+                // Bu yüzden 3 kez, 12'şer saniye arayla bakıyoruz. Satır görünür görünmez duruyoruz.
+                let yazilan = 0;
+                for (let bakis = 1; bakis <= 3; bakis++) {
+                    await new Promise(r => setTimeout(r, 12000));
+                    try {
+                        yazilan = (await etabloSatirSay(endpointUrl, kontrolBaslangici, videoId, tarihAraligi)) - oncekiSayi;
+                    } catch (e) {
+                        return { basarili: false, atlandi: false, mesaj: `E-Tablo kontrol edilemedi: ${e.message}` };
+                    }
+                    if (yazilan > 0) {
+                        // Yazım başlamış; tamamlanması için bir kez daha bekleyip son sayıyı al
+                        if (yazilan < beklenen) {
+                            await new Promise(r => setTimeout(r, 12000));
+                            try { yazilan = (await etabloSatirSay(endpointUrl, kontrolBaslangici, videoId, tarihAraligi)) - oncekiSayi; } catch (e) { /* son sayı kalsın */ }
+                        }
+                        break;
+                    }
+                }
+                if (yazilan >= beklenen) {
+                    console.log(`[E-Tablo] ${videoId}: cevap gelmedi ama ${yazilan} satır yazılmış. Tekrar gönderilmedi.`);
+                    return { basarili: true, atlandi: false, mesaj: "" };
+                }
+                if (yazilan > 0) {
+                    return { basarili: false, atlandi: false, mesaj: `E-Tabloya ${beklenen} satırdan sadece ${yazilan} tanesi yazıldı.` };
+                }
+                // yazilan === 0 → gerçekten yazılmamış, güvenle tekrar dene
             }
+            return { basarili: false, atlandi: false, mesaj: `E-Tablo yazımı 3 denemede başarısız: ${sonHata}` };
         }
 
         // =========================================================================
@@ -12546,7 +12806,15 @@ CRITICAL CONSTRAINTS & OUTPUT PROTOCOL:
                             // break ETMİYORUZ: döngü kırılırsa altındaki damga güncellemesi eksik
                             // kayıtlarla hesaplanır; tüm belgeleri tarayıp en güncel zamanı bulmalıyız.
                         } else if (kayit.tip === "video_silindi" && kayit.video_id) {
+                            // v10.9: EKSİK SATIR HATASI DÜZELTMESİ.
+                            // E-Tablodan satır silinince alttaki satırlar YUKARI kayar. Ama yerel kopya
+                            // "en son N. satıra kadar indirdim" bilgisini (sonSenkronSatir) düşürmüyordu.
+                            // Sonra eklenen yeni satırlar bu eski numaranın ALTINA düşünce hiç indirilmiyordu.
+                            // Örnek: 1000 satır indirildi → 30 satır silindi → 50 yeni satır eklendi.
+                            //   Yeni satırlar 971-1020 arasında; ama sadece 1001-1020 indiriliyordu (30 satır kayıp).
+                            // Satır silme nadir bir yönetici işlemi; en güvenli çözüm tam yeniden indirme.
                             await idbVideoyaGoreSatirSil(kayit.video_id, kayit.tarih_araligi);
+                            tamSifirlamaGerekli = true;
                         }
 
                         // Firestore Timestamp -> JS Date güvenli dönüşüm (bazı SDK sürümlerinde
