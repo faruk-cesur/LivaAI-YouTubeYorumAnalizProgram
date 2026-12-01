@@ -3,7 +3,7 @@
 </h1>
 
 <h2 align="center">
-  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v11.0)</strong>
+  <strong>Yapay Zeka Destekli YouTube Yorum Analiz Programı (v11.1)</strong>
 </h2>
 
 <h2 align="center">
@@ -57,6 +57,10 @@ Bu aracı kullanmak için bilgisayarınıza ekstra bir yazılım (Node.js, Pytho
 
 <br>
 <hr>
+
+## 🛠️ Liva AI - Güncelleme Notları (v11.1)
+
+- **YouTube Geçici Sunucu Hatası:** YouTube bazı geçici hatalarını (processingFailure, backendError) 400 koduyla döndürüyor. Program bunları kalıcı hata sayıp analizi hemen durduruyordu. Artık 5 ve 10 saniye arayla tekrar deneniyor. Hata mesajı da Türkçe ve anlaşılır hale getirildi.
 
 ## 🔎 Liva AI - Güncelleme Notları (v11.0)
 
